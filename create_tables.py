@@ -21,6 +21,12 @@ class Goal(Base):
     title = Column(String(255), nullable=False)
     target = Column(Integer, nullable=False)
 
+class Progress(Base):
+    __tablename__ = "progress"
+
+    id = Column(Integer, primary_key=True)
+    goal_id = Column(Integer, nullable=False)
+    amount = Column(Integer, nullable=False)
 
 Base.metadata.create_all(engine)
 

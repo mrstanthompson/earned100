@@ -20,3 +20,11 @@ def create_user(email: str):
     user = {"email": email}
     users.append(user)
     return user
+
+@app.get("/momentum")
+def momentum():
+    return {
+        "score": 100,
+        "level": "Builder",
+        "streak": 1
+    }
