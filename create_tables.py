@@ -28,6 +28,13 @@ class Progress(Base):
     goal_id = Column(Integer, nullable=False)
     amount = Column(Integer, nullable=False)
 
+class Points(Base):
+    __tablename__ = "points"
+
+    id = Column(Integer, primary_key=True)
+    user_id = Column(Integer, nullable=False)
+    points = Column(Integer, nullable=False)
+
 Base.metadata.create_all(engine)
 
 print("Tables created!")
