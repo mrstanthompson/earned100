@@ -1,4 +1,11 @@
+from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker
 from fastapi import FastAPI
+from app.models.community_post import CommunityPost
+from app.models.assessment_answer import AssessmentAnswer
+from app.models.health_score_history import HealthScoreHistory
+from app.models.goal import Goal
+from datetime import date
 
 app = FastAPI(
     title="Earned100 API",
@@ -27,4 +34,814 @@ def momentum():
         "score": 100,
         "level": "Builder",
         "streak": 1
+    }
+
+
+@app.post("/posts")
+def create_post(
+    user_id: int,
+    post_type: str,
+    title: str,
+    content: str
+):
+    db = SessionLocal()
+
+    post = CommunityPost(
+        user_id=user_id,
+        post_type=post_type,
+        title=title,
+        content=content
+    )
+
+    db.add(post)
+    db.commit()
+    db.refresh(post)
+
+    db.close()
+
+    return {
+        "message": "Post created",
+        "post_id": post.id
+    }
+
+@app.get("/posts")
+def get_posts():
+    db = SessionLocal()
+
+    posts = db.query(CommunityPost).all()
+
+    result = []
+
+    for post in posts:
+        result.append({
+            "id": post.id,
+            "user_id": post.user_id,
+            "type": post.post_type,
+            "title": post.title,
+            "content": post.content,
+            "likes": post.likes
+        })
+
+    db.close()
+
+    return result
+
+@app.post("/comments")
+def create_comment(
+    post_id: int,
+    user_id: int,
+    content: str
+):
+    return {
+        "message": "Comment created"
+    }
+
+@app.get("/comments")
+def get_comments():
+    return []
+
+@app.post("/posts/{post_id}/like")
+def like_post(post_id: int):
+
+    return {
+        "message": f"Post {post_id} liked"
+    }
+
+post_templates = [
+    {
+        "type": "small_win",
+        "title": "Celebrate a Small Win",
+        "questions": [
+            "What did you accomplish today?",
+            "Why is this meaningful to you?",
+            "What is your next step?"
+        ]
+    },
+    {
+        "type": "progress_update",
+        "title": "Share Progress",
+        "questions": [
+            "What goal are you working on?",
+            "Where did you start?",
+            "Where are you now?",
+            "What is your next milestone?"
+        ]
+    },
+    {
+        "type": "lesson_learned",
+        "title": "Share a Lesson",
+        "questions": [
+            "What did you learn?",
+            "What mistake did you avoid or fix?",
+            "How can others benefit from this lesson?"
+        ]
+    },
+    {
+        "type": "challenge",
+        "title": "Start a Challenge",
+        "questions": [
+            "What challenge are you taking on?",
+            "How long will it last?",
+            "What result are you hoping for?"
+        ]
+    },
+    {
+        "type": "milestone",
+        "title": "Celebrate a Milestone",
+        "questions": [
+            "What milestone did you reach?",
+            "How long did it take?",
+            "What advice would you give others?"
+        ]
+    }
+]
+
+
+@app.get("/templates")
+def get_templates():
+    return post_templates
+
+@app.put("/posts/{post_id}")
+def edit_post(
+    post_id: int,
+    title: str,
+    content: str
+):
+    db = SessionLocal()
+
+    post = db.query(CommunityPost).filter(
+        CommunityPost.id == post_id
+    ).first()
+
+    if not post:
+        db.close()
+        return {"error": "Post not found"}
+
+    post.title = title
+    post.content = content
+
+    db.commit()
+    db.refresh(post)
+    db.close()
+
+    return {
+        "message": "Post updated",
+        "post_id": post.id
+    }
+
+
+@app.put("/posts/{post_id}/type")
+def update_type(
+    post_id: int,
+    post_type: str
+):
+    ...
+
+assessment_questions = [
+    {
+        "category": "Safety",
+        "question": "How much emergency savings do you currently have?",
+        "max_points": 250
+    },
+    {
+        "category": "Cash Flow",
+        "question": "What percentage of your income do you save monthly?",
+        "max_points": 200
+    },
+    {
+        "category": "Debt Health",
+        "question": "What is your current debt situation?",
+        "max_points": 200
+    },
+    {
+        "category": "Habits",
+        "question": "Do you regularly budget and track spending?",
+        "max_points": 150
+    },
+    {
+        "category": "Credit Health",
+        "question": "What is your approximate credit score?",
+        "max_points": 100
+    },
+    {
+        "category": "Wealth Building",
+        "question": "Do you actively invest for the future?",
+        "max_points": 100
+    }
+]
+
+@app.get("/assessment/questions")
+def get_questions():
+
+    return assessment_questions
+
+def calculate_points(question_id, answer):
+
+    # Safety
+    if question_id == 1:
+
+        scores = {
+            "$1-$499": 0,
+            "$500-$999": 100,
+            "1 Month": 150,
+            "3 Months": 200,
+            "6+ Months": 250
+        }
+
+        return scores.get(answer, 0)
+
+    # Cash Flow
+    elif question_id == 2:
+
+        scores = {
+            "0%": 0,
+            "1-5%": 50,
+            "6-10%": 100,
+            "11-20%": 150,
+            "20%+": 200
+        }
+
+        return scores.get(answer, 0)
+
+    # Debt Health
+    elif question_id == 3:
+
+        scores = {
+            "Behind on payments": 0,
+            "High-interest debt growing": 50,
+            "Making minimum payments": 100,
+            "Actively reducing debt": 150,
+            "No consumer debt": 200
+        }
+
+        return scores.get(answer, 0)
+
+    # Habits
+    elif question_id == 4:
+
+        scores = {
+            "No": 0,
+            "Somewhat": 75,
+            "Yes": 150
+        }
+
+        return scores.get(answer, 0)
+
+    # Credit Health
+    elif question_id == 5:
+
+        scores = {
+            "Below 580": 20,
+            "580-669": 50,
+            "670-739": 75,
+            "740-799": 90,
+            "800+": 100
+        }
+
+        return scores.get(answer, 0)
+
+    # Wealth Building
+    elif question_id == 6:
+
+        scores = {
+            "No investing": 0,
+            "Retirement account started": 25,
+            "Monthly contributions": 50,
+            "Consistent investing 1+ year": 75,
+            "Automated investing habit": 100
+        }
+
+        return scores.get(answer, 0)
+
+    return 0
+
+
+@app.post("/assessment/answer")
+def submit_answer(
+    user_id: int,
+    question_id: int,
+    answer: str
+):
+
+    points_awarded = calculate_points(
+        question_id,
+        answer
+    )
+
+    db = SessionLocal()
+
+    existing = db.query(
+        AssessmentAnswer
+    ).filter(
+        AssessmentAnswer.user_id == user_id,
+        AssessmentAnswer.question_id == question_id
+    ).first()
+
+    if existing:
+
+        existing.answer = answer
+        existing.points_awarded = points_awarded
+
+        db.commit()
+
+        answer_id = existing.id
+
+    else:
+
+        response = AssessmentAnswer(
+            user_id=user_id,
+            question_id=question_id,
+            answer=answer,
+            points_awarded=points_awarded
+        )
+
+        db.add(response)
+
+        db.commit()
+
+        db.refresh(response)
+
+        answer_id = response.id
+
+    db.close()
+
+    return {
+        "message": "Answer saved",
+        "answer_id": answer_id,
+        "points_awarded": points_awarded
+    }
+
+@app.get("/assessment/answers")
+def get_answers():
+
+    db = SessionLocal()
+
+    answers = db.query(
+        AssessmentAnswer
+    ).all()
+
+    results = []
+
+    for answer in answers:
+
+        results.append({
+            "id": answer.id,
+            "user_id": answer.user_id,
+            "question_id": answer.question_id,
+            "answer": answer.answer,
+            "points_awarded": answer.points_awarded
+        })
+
+    db.close()
+
+    return results
+
+@app.get("/healthscore/demo")
+def demo_healthscore():
+    return {
+        "total_score": 472,
+        "safety": 200,
+        "cash_flow": 50,
+        "debt_health": 75,
+        "habits": 120,
+        "credit_health": 27,
+        "wealth_building": 0,
+        "next_step": "Build a 1 month emergency fund"
+    }
+
+
+@app.get("/healthscore/{user_id}")
+def calculate_healthscore(user_id: int):
+
+    db = SessionLocal()
+
+    answers = db.query(
+        AssessmentAnswer
+    ).filter(
+        AssessmentAnswer.user_id == user_id
+    ).all()
+
+    safety = 0
+    cash_flow = 0
+    debt_health = 0
+    habits = 0
+    credit_health = 0
+    wealth_building = 0
+
+    for answer in answers:
+
+        if answer.question_id == 1:
+            safety = answer.points_awarded
+
+        elif answer.question_id == 2:
+            cash_flow = answer.points_awarded
+
+        elif answer.question_id == 3:
+            debt_health = answer.points_awarded
+
+        elif answer.question_id == 4:
+            habits = answer.points_awarded
+
+        elif answer.question_id == 5:
+            credit_health = answer.points_awarded
+
+        elif answer.question_id == 6:
+            wealth_building = answer.points_awarded
+
+    total_score = (
+        safety +
+        cash_flow +
+        debt_health +
+        habits +
+        credit_health +
+        wealth_building
+    )
+
+    if total_score < 250:
+        level = "Financially Vulnerable"
+        next_step = "Build emergency savings"
+
+    elif total_score < 500:
+        level = "Builder"
+        next_step = "Increase savings rate"
+
+    elif total_score < 750:
+        level = "Momentum"
+        next_step = "Accelerate wealth building"
+
+    else:
+        level = "Wealth Builder"
+        next_step = "Optimize long-term investing"
+
+    db.close()
+
+    return {
+        "user_id": user_id,
+        "total_score": total_score,
+        "level": level,
+        "next_step": next_step,
+        "category_scores": {
+            "safety": safety,
+            "cash_flow": cash_flow,
+            "debt_health": debt_health,
+            "habits": habits,
+            "credit_health": credit_health,
+            "wealth_building": wealth_building
+        }
+    }
+
+@app.post("/assessment/complete/{user_id}")
+def complete_assessment(user_id: int):
+
+    db = SessionLocal()
+
+    answers = db.query(
+        AssessmentAnswer
+    ).filter(
+        AssessmentAnswer.user_id == user_id
+    ).all()
+
+    if len(answers) < 6:
+
+        db.close()
+
+        return {
+            "error": "Assessment incomplete",
+            "answers_received": len(answers),
+            "answers_required": 6
+        }
+
+    safety = 0
+    cash_flow = 0
+    debt_health = 0
+    habits = 0
+    credit_health = 0
+    wealth_building = 0
+
+    for answer in answers:
+
+        if answer.question_id == 1:
+            safety = answer.points_awarded
+
+        elif answer.question_id == 2:
+            cash_flow = answer.points_awarded
+
+        elif answer.question_id == 3:
+            debt_health = answer.points_awarded
+
+        elif answer.question_id == 4:
+            habits = answer.points_awarded
+
+        elif answer.question_id == 5:
+            credit_health = answer.points_awarded
+
+        elif answer.question_id == 6:
+            wealth_building = answer.points_awarded
+
+    total_score = (
+        safety +
+        cash_flow +
+        debt_health +
+        habits +
+        credit_health +
+        wealth_building
+    )
+
+    if total_score < 250:
+        level = "Financially Vulnerable"
+
+    elif total_score < 500:
+        level = "Builder"
+
+    elif total_score < 750:
+        level = "Momentum"
+
+    else:
+        level = "Wealth Builder"
+
+    latest = db.query(
+        HealthScoreHistory
+    ).filter(
+        HealthScoreHistory.user_id == user_id
+    ).order_by(
+        HealthScoreHistory.id.desc()
+    ).first()
+
+    if latest is None or latest.total_score != total_score:
+
+        history = HealthScoreHistory(
+            user_id=user_id,
+            total_score=total_score,
+            level=level,
+            assessment_date=str(date.today())
+        )
+
+        db.add(history)
+
+        db.commit()
+
+    db.close()
+
+    return {
+        "message": "Assessment completed",
+        "user_id": user_id,
+        "total_score": total_score,
+        "level": level,
+        "category_scores": {
+            "safety": safety,
+            "cash_flow": cash_flow,
+            "debt_health": debt_health,
+            "habits": habits,
+            "credit_health": credit_health,
+            "wealth_building": wealth_building
+        }
+    }
+
+
+@app.get("/healthscore/history/{user_id}")
+def get_score_history(user_id: int):
+
+    db = SessionLocal()
+
+    scores = db.query(
+        HealthScoreHistory
+    ).filter(
+        HealthScoreHistory.user_id == user_id
+    ).all()
+    results = []
+
+    for score in scores:
+
+        results.append({
+            "score": score.total_score,
+            "level": score.level,
+            "date": score.assessment_date
+        })
+
+    db.close()
+
+    return results
+
+@app.get("/dashboard/{user_id}")
+def dashboard(user_id: int):
+
+    db = SessionLocal()
+
+    latest_score = db.query(
+        HealthScoreHistory
+    ).filter(
+        HealthScoreHistory.user_id == user_id
+    ).order_by(
+        HealthScoreHistory.id.desc()
+    ).first()
+
+    scores = db.query(
+        HealthScoreHistory
+    ).filter(
+        HealthScoreHistory.user_id == user_id
+    ).all()
+
+    goals = db.query(
+        Goal
+    ).filter(
+        Goal.user_id == user_id
+    ).all()
+
+    if not latest_score:
+
+        db.close()
+
+        return {
+            "error": "No assessment history found"
+        }
+
+    previous_score = 0
+
+    if len(scores) > 1:
+        previous_score = scores[-2].total_score
+
+    score_change = (
+        latest_score.total_score -
+        previous_score
+    )
+
+    if latest_score.total_score < 250:
+        recommendation = "Build emergency savings"
+
+    elif latest_score.total_score < 500:
+        recommendation = "Increase monthly savings rate"
+
+    elif latest_score.total_score < 750:
+        recommendation = "Continue growing investments"
+
+    else:
+        recommendation = "Focus on wealth preservation"
+
+    goal_summary = []
+
+    for goal in goals:
+
+        progress_percent = 0
+
+        if goal.target_amount > 0:
+
+            progress_percent = round(
+                (goal.current_amount / goal.target_amount) * 100,
+                1
+            )
+
+        goal_summary.append({
+            "id": goal.id,
+            "title": goal.title,
+            "current_amount": goal.current_amount,
+            "target_amount": goal.target_amount,
+            "progress_percent": progress_percent,
+            "status": goal.status
+        })
+
+    active_goals = len(
+        [g for g in goals if g.status == "active"]
+    )
+
+    completed_goals = len(
+        [g for g in goals if g.status == "completed"]
+    )
+
+    db.close()
+
+    return {
+        "welcome_message": "Welcome Back",
+
+        "current_score": latest_score.total_score,
+
+        "level": latest_score.level,
+
+        "previous_score": previous_score,
+
+        "score_change": score_change,
+
+        "assessment_count": len(scores),
+
+        "recommendation": recommendation,
+
+        "next_milestone": 750,
+
+        "points_to_next_level": (
+            750 - latest_score.total_score
+            if latest_score.total_score < 750
+            else 0
+        ),
+
+        "active_goals": active_goals,
+
+        "completed_goals": completed_goals,
+
+        "goals": goal_summary
+    }
+ 
+
+@app.post("/goals")
+def create_goal(
+    user_id: int,
+    title: str,
+    target_amount: int
+):
+
+    db = SessionLocal()
+
+    goal = Goal(
+        user_id=user_id,
+        title=title,
+        target_amount=target_amount
+    )
+
+    db.add(goal)
+
+    db.commit()
+
+    db.refresh(goal)
+
+    db.close()
+
+    return {
+        "message": "Goal created",
+        "goal_id": goal.id
+    }
+
+
+
+@app.get("/goals/{user_id}")
+def get_goals(user_id: int):
+
+    db = SessionLocal()
+
+    goals = db.query(
+        Goal
+    ).filter(
+        Goal.user_id == user_id
+    ).all()
+
+    results = []
+
+    for goal in goals:
+
+        progress = 0
+
+        if goal.target_amount > 0:
+            progress = round(
+                (goal.current_amount / goal.target_amount) * 100,
+                1
+            )
+
+        results.append({
+            "id": goal.id,
+            "title": goal.title,
+            "target_amount": goal.target_amount,
+            "current_amount": goal.current_amount,
+            "progress_percent": progress,
+            "status": goal.status
+        })
+
+    db.close()
+
+    return results
+
+@app.put("/goals/{goal_id}")
+def update_goal(
+    goal_id: int,
+    current_amount: int
+):
+
+    db = SessionLocal()
+
+    goal = db.query(
+        Goal
+    ).filter(
+        Goal.id == goal_id
+    ).first()
+
+    if not goal:
+
+        db.close()
+
+        return {
+            "error": "Goal not found"
+        }
+
+    goal.current_amount = current_amount
+
+    if current_amount >= goal.target_amount:
+        goal.status = "completed"
+
+    db.commit()
+
+    db.refresh(goal)
+
+    db.close()
+
+    return {
+        "message": "Goal updated",
+        "goal_id": goal.id,
+        "current_amount": goal.current_amount,
+        "status": goal.status
     }
