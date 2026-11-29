@@ -14,9 +14,40 @@ app = FastAPI(
 
 users = []
 
-@app.get("/")
+from fastapi.responses import HTMLResponse
+
+@app.get("/", response_class=HTMLResponse)
 def home():
-    return {"message": "Welcome to Earned100"}
+    return """
+    <html>
+    <head>
+        <title>Earned100</title>
+    </head>
+    <body style="font-family: Arial; max-width: 900px; margin:auto; padding:40px;">
+
+        <h1>Earned100™</h1>
+
+        <h2>Build Financial Momentum</h2>
+
+        <p>
+        Discover your Earned100 Score,
+        track your progress,
+        and achieve your goals.
+        </p>
+
+        <p>
+        <a href="/docs">Try the Beta</a>
+        </p>
+
+        <hr>
+
+        <p>
+        A Thompson2 Company
+        </p>
+
+    </body>
+    </html>
+    """
 
 @app.get("/users")
 def get_users():
