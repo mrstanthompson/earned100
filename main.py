@@ -998,28 +998,85 @@ def assessment():
 @app.post("/results", response_class=HTMLResponse)
 def results(
     savings: str = Form(...),
-    savings_rate: str = Form(...)
+    savings_rate: str = Form(...),
+    debt_health: str = Form(...),
+    budgeting: str = Form(...),
+    credit_score: str = Form(...),
+    investing: str = Form(...)
 ):
 
-    score = 540
+    score = 0
+
+    score += calculate_points(1, savings)
+    score += calculate_points(2, savings_rate)
+    score += calculate_points(3, debt_health)
+    score += calculate_points(4, budgeting)
+    score += calculate_points(5, credit_score)
+    score += calculate_points(6, investing)
+
+    if score < 250:
+        level = "Financially Vulnerable"
+
+    elif score < 500:
+        level = "Builder"
+
+    elif score < 750:
+        level = "Momentum"
+
+    else:
+        level = "Wealth Builder"
+
+    if score < 250:
+        recommendation = "Build emergency savings."
+
+    elif score < 500:
+        recommendation = "Increase your savings rate."
+
+    elif score < 750:
+        recommendation = "Accelerate wealth building."
+
+    else:
+        recommendation = "Focus on wealth preservation."
+
 
     return f"""
     <html>
-    <body style="font-family: Arial; max-width: 900px; margin:auto; padding:40px;">
-
+    <body style="font-family: Arial, sans-serif;max-width: 900px;margin: auto;padding: 40px;background: #f8f9fa;">
         <h1>Your Earned100 Score</h1>
 
-        <h2>{score}</h2>
+        <div style="
+        background:white;
+        padding:30px;
+        border-radius:12px;
+        box-shadow:0 2px 10px rgba(0,0,0,.1);
+        ">
 
-        <h3>Momentum</h3>
+        <h2 style="
+        font-size:72px;
+        color:#1f4e79;
+        margin:0;
+        ">
+        {score}
+        </h2>
+
+        <h3 style="
+        background:#eef5ff;
+        padding:10px;
+        border-radius:8px;
+        display:inline-block;
+        ">
+        {level}
+        </h3>
 
         <p>
-            Continue growing investments.
+        {recommendation}
         </p>
 
         <a href="/dashboard/1">
-            View Dashboard
+        View Dashboard
         </a>
+
+        </div>
 
     </body>
     </html>
