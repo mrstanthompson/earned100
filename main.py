@@ -6,6 +6,8 @@ from app.models.assessment_answer import AssessmentAnswer
 from app.models.health_score_history import HealthScoreHistory
 from app.models.goal import Goal
 from datetime import date
+from fastapi.responses import HTMLResponse
+
 
 app = FastAPI(
     title="Earned100 API",
@@ -14,7 +16,6 @@ app = FastAPI(
 
 users = []
 
-from fastapi.responses import HTMLResponse
 
 @app.get("/", response_class=HTMLResponse)
 def home():
@@ -36,7 +37,7 @@ def home():
         </p>
 
         <p>
-        <a href="/docs">Try the Beta</a>
+        <a href="/assessment">Take the Assessment</a>
         </p>
 
         <hr>
@@ -876,3 +877,71 @@ def update_goal(
         "current_amount": goal.current_amount,
         "status": goal.status
     }
+
+@app.get("/assessment", response_class=HTMLResponse)
+def assessment():
+
+    return """
+    <html>
+    <head>
+        <title>Earned100 Assessment</title>
+
+        <style>
+            body {
+                font-family: Arial, sans-serif;
+                max-width: 900px;
+                margin: auto;
+                padding: 40px;
+            }
+
+            h1 {
+                color: #1f4e79;
+            }
+
+            .question {
+                margin-bottom: 30px;
+            }
+        </style>
+    </head>
+
+    <body>
+
+        <h1>Earned100 Assessment</h1>
+
+        <p>
+        Complete the assessment to calculate your Earned100 Score.
+        </p>
+
+        <form>
+
+            <div class="question">
+                <h3>1. Emergency Savings</h3>
+
+                <select>
+                    <option>Less than 1 Month</option>
+                    <option>1 Month</option>
+                    <option>3 Months</option>
+                    <option>6+ Months</option>
+                </select>
+            </div>
+
+            <div class="question">
+                <h3>2. Monthly Savings Rate</h3>
+
+                <select>
+                    <option>0-5%</option>
+                    <option>6-10%</option>
+                    <option>11-20%</option>
+                    <option>20%+</option>
+                </select>
+            </div>
+
+            <button type="submit">
+                Calculate My Score
+            </button>
+
+        </form>
+
+    </body>
+    </html>
+    """
