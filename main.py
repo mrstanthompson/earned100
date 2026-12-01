@@ -9,7 +9,7 @@ from datetime import date
 from fastapi.responses import HTMLResponse
 from fastapi import Form
 
-
+from app.database.database import SessionLocal
 
 app = FastAPI(
     title="Earned100 API",
@@ -656,7 +656,7 @@ def get_score_history(user_id: int):
 
     return results
 
-@app.get("/dashboard/{user_id}")
+@app.get("/dashboard/{user_id}", response_class=HTMLResponse)
 def dashboard(user_id: int):
 
     db = SessionLocal()
@@ -711,6 +711,21 @@ def dashboard(user_id: int):
     else:
         recommendation = "Focus on wealth preservation"
 
+    if latest_score.total_score < 250:
+        next_level = 250
+
+    elif latest_score.total_score < 500:
+        next_level = 500
+
+    elif latest_score.total_score < 750:
+        next_level = 750
+
+    else:
+        next_level = 1000
+
+    points_remaining = next_level - latest_score.total_score
+
+
     goal_summary = []
 
     for goal in goals:
@@ -743,36 +758,98 @@ def dashboard(user_id: int):
 
     db.close()
 
-    return {
-        "welcome_message": "Welcome Back",
+    return f"""
+    <html>
 
-        "current_score": latest_score.total_score,
+    <head>
 
-        "level": latest_score.level,
+    <title>Earned100 Dashboard</title>
 
-        "previous_score": previous_score,
+    <style>
 
-        "score_change": score_change,
+    body {{
+        font-family: Arial, sans-serif;
+        background: #f8f9fa;
+        max-width: 1000px;
+        margin: auto;
+        padding: 40px;
+    }}
 
-        "assessment_count": len(scores),
+    .card {{
+        background: white;
+        padding: 25px;
+        border-radius: 12px;
+        margin-bottom: 20px;
+        box-shadow: 0 2px 10px rgba(0,0,0,.1);
+    }}
 
-        "recommendation": recommendation,
+    .score {{
+        font-size: 72px;
+        color: #1f4e79;
+        margin: 0;
+    }}
 
-        "next_milestone": 750,
+    </style>
 
-        "points_to_next_level": (
-            750 - latest_score.total_score
-            if latest_score.total_score < 750
-            else 0
-        ),
+    </head>
 
-        "active_goals": active_goals,
+    <body>
 
-        "completed_goals": completed_goals,
+    <h1>Earned100 Dashboard</h1>
 
-        "goals": goal_summary
-    }
- 
+    <div class="card">
+
+        <h2>Current Score</h2>
+
+        <p class="score">
+            {latest_score.total_score}
+        </p>
+
+        <h3>{latest_score.level}</h3>
+
+    </div>
+
+    <div class="card">
+
+        <h2>Recommendation</h2>
+
+        <p>{recommendation}</p>
+
+    </div>
+
+    <div class="card">
+
+        <h2>Progress</h2>
+
+        <p>
+            Assessment Count: {len(scores)}
+        </p>
+
+        <p>
+            Score Change: {score_change}
+        </p>
+
+    </div>
+
+    <div class="card">
+
+        <h2>Goals</h2>
+
+        <p>
+            Active Goals: {active_goals}
+        </p>
+
+        <p>
+            Completed Goals: {completed_goals}
+        </p>
+
+    </div>
+
+    </body>
+
+    </html>
+    """
+
 
 @app.post("/goals")
 def create_goal(
