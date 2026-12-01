@@ -914,12 +914,12 @@ def assessment():
         Complete the assessment to calculate your Earned100 Score.
         </p>
 
-        <form>
+        <form action="/results" method="post">
 
             <div class="question">
                 <h3>1. Emergency Savings</h3>
 
-                <select>
+                <select name="savings">
                     <option>Less than 1 Month</option>
                     <option>1 Month</option>
                     <option>3 Months</option>
@@ -930,7 +930,7 @@ def assessment():
             <div class="question">
                 <h3>2. Monthly Savings Rate</h3>
 
-                <select>
+                <select name="savings_rate">
                     <option>0-5%</option>
                     <option>6-10%</option>
                     <option>11-20%</option>
