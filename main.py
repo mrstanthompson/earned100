@@ -7,6 +7,8 @@ from app.models.health_score_history import HealthScoreHistory
 from app.models.goal import Goal
 from datetime import date
 from fastapi.responses import HTMLResponse
+from fastapi import Form
+
 
 
 app = FastAPI(
@@ -936,11 +938,88 @@ def assessment():
                 </select>
             </div>
 
+            <div class="question">
+
+                <h3>3. Debt Health</h3>
+
+                <select name="debt_health">
+                    <option>High-interest debt growing</option>
+                    <option>Making minimum payments</option>
+                    <option>Actively reducing debt</option>
+                    <option>Debt free</option>
+                </select>
+           </div>
+
+           <div class="question">
+                <h3>4. Budgeting Habits</h3>
+
+                <select name="budgeting">
+                    <option>Never</option>
+                    <option>Sometimes</option>
+                    <option>Usually</option>
+                    <option>Always</option>
+                </select>
+           </div>
+
+           <div class="question">
+               <h3>5. Credit Health</h3>
+
+               <select name="credit_score">
+                   <option>Below 580</option>
+                   <option>580-669</option>
+                   <option>670-739</option>
+                   <option>740-799</option>
+                   <option>800+</option>
+               </select>
+
+           </div>
+
+           <div class="question">
+               <h3>6. Investing Habits</h3>
+
+               <select name="investing">
+                   <option>Not investing</option>
+                   <option>Occasional contributions</option>
+                   <option>Monthly contributions</option>
+                   <option>Automated investing</option>
+               </select>
+           </div>
+
             <button type="submit">
                 Calculate My Score
             </button>
 
         </form>
+
+    </body>
+    </html>
+    """
+
+@app.post("/results", response_class=HTMLResponse)
+def results(
+    savings: str = Form(...),
+    savings_rate: str = Form(...)
+):
+
+    score = 540
+
+    return f"""
+    <html>
+    <body style="font-family: Arial; max-width: 900px; margin:auto; padding:40px;">
+
+        <h1>Your Earned100 Score</h1>
+
+        <h2>{score}</h2>
+
+        <h3>Momentum</h3>
+
+        <p>
+            Continue growing investments.
+        </p>
+
+        <a href="/dashboard/1">
+            View Dashboard
+        </a>
 
     </body>
     </html>
