@@ -12,6 +12,11 @@ from fastapi import Form
 from app.database.database import SessionLocal
 from app import pages
 from app.scoring import score_answers
+from app.security import require_admin_dependency
+from fastapi import Depends
+
+# Pages that read or change saved data need the owner's key (see app/security.py).
+ADMIN_ONLY = [Depends(require_admin_dependency())]
 
 app = FastAPI(
     title="Earned100 API",
@@ -31,11 +36,11 @@ def privacy():
     return pages.privacy_page()
 
 
-@app.get("/users")
+@app.get("/users", dependencies=ADMIN_ONLY)
 def get_users():
     return users
 
-@app.post("/users")
+@app.post("/users", dependencies=ADMIN_ONLY)
 def create_user(email: str):
     user = {"email": email}
     users.append(user)
@@ -50,7 +55,7 @@ def momentum():
     }
 
 
-@app.post("/posts")
+@app.post("/posts", dependencies=ADMIN_ONLY)
 def create_post(
     user_id: int,
     post_type: str,
@@ -77,7 +82,7 @@ def create_post(
         "post_id": post.id
     }
 
-@app.get("/posts")
+@app.get("/posts", dependencies=ADMIN_ONLY)
 def get_posts():
     db = SessionLocal()
 
@@ -99,7 +104,7 @@ def get_posts():
 
     return result
 
-@app.post("/comments")
+@app.post("/comments", dependencies=ADMIN_ONLY)
 def create_comment(
     post_id: int,
     user_id: int,
@@ -109,11 +114,11 @@ def create_comment(
         "message": "Comment created"
     }
 
-@app.get("/comments")
+@app.get("/comments", dependencies=ADMIN_ONLY)
 def get_comments():
     return []
 
-@app.post("/posts/{post_id}/like")
+@app.post("/posts/{post_id}/like", dependencies=ADMIN_ONLY)
 def like_post(post_id: int):
 
     return {
@@ -174,7 +179,7 @@ post_templates = [
 def get_templates():
     return post_templates
 
-@app.put("/posts/{post_id}")
+@app.put("/posts/{post_id}", dependencies=ADMIN_ONLY)
 def edit_post(
     post_id: int,
     title: str,
@@ -203,7 +208,7 @@ def edit_post(
     }
 
 
-@app.put("/posts/{post_id}/type")
+@app.put("/posts/{post_id}/type", dependencies=ADMIN_ONLY)
 def update_type(
     post_id: int,
     post_type: str
@@ -329,7 +334,7 @@ def calculate_points(question_id, answer):
     return 0
 
 
-@app.post("/assessment/answer")
+@app.post("/assessment/answer", dependencies=ADMIN_ONLY)
 def submit_answer(
     user_id: int,
     question_id: int,
@@ -384,7 +389,7 @@ def submit_answer(
         "points_awarded": points_awarded
     }
 
-@app.get("/assessment/answers")
+@app.get("/assessment/answers", dependencies=ADMIN_ONLY)
 def get_answers():
 
     db = SessionLocal()
@@ -423,7 +428,7 @@ def demo_healthscore():
     }
 
 
-@app.get("/healthscore/{user_id}")
+@app.get("/healthscore/{user_id}", dependencies=ADMIN_ONLY)
 def calculate_healthscore(user_id: int):
 
     db = SessionLocal()
@@ -503,7 +508,7 @@ def calculate_healthscore(user_id: int):
         }
     }
 
-@app.post("/assessment/complete/{user_id}")
+@app.post("/assessment/complete/{user_id}", dependencies=ADMIN_ONLY)
 def complete_assessment(user_id: int):
 
     db = SessionLocal()
@@ -611,7 +616,7 @@ def complete_assessment(user_id: int):
     }
 
 
-@app.get("/healthscore/history/{user_id}")
+@app.get("/healthscore/history/{user_id}", dependencies=ADMIN_ONLY)
 def get_score_history(user_id: int):
 
     db = SessionLocal()
@@ -635,7 +640,7 @@ def get_score_history(user_id: int):
 
     return results
 
-@app.get("/dashboard/{user_id}", response_class=HTMLResponse)
+@app.get("/dashboard/{user_id}", response_class=HTMLResponse, dependencies=ADMIN_ONLY)
 def dashboard(user_id: int):
 
     db = SessionLocal()
@@ -830,7 +835,7 @@ def dashboard(user_id: int):
     """
 
 
-@app.post("/goals")
+@app.post("/goals", dependencies=ADMIN_ONLY)
 def create_goal(
     user_id: int,
     title: str,
@@ -860,7 +865,7 @@ def create_goal(
 
 
 
-@app.get("/goals/{user_id}")
+@app.get("/goals/{user_id}", dependencies=ADMIN_ONLY)
 def get_goals(user_id: int):
 
     db = SessionLocal()
@@ -896,7 +901,7 @@ def get_goals(user_id: int):
 
     return results
 
-@app.put("/goals/{goal_id}")
+@app.put("/goals/{goal_id}", dependencies=ADMIN_ONLY)
 def update_goal(
     goal_id: int,
     current_amount: int

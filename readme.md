@@ -31,3 +31,10 @@ score and are not stored; score history is kept in the visitor's own browser.
 ```
 python -m unittest discover tests
 ```
+
+## Owner-only pages
+
+Pages that read or change saved data (users, posts, comments, saved answers,
+score history, dashboard, goals) need the `ADMIN_API_KEY` environment variable
+to be set and the same value sent in the `X-Admin-Key` header. Without the key
+they answer "Not Found". See `app/security.py`.
