@@ -57,6 +57,11 @@ class ReminderPageTests(unittest.TestCase):
         self.assertIn('method="post"', html)
         self.assertIn('value="abc&quot;&lt;"', html)
 
+    def test_error_page_is_friendly(self):
+        html = pages.reminder_error_page()
+        self.assertIn("try again", html)
+        self.assertNotIn("Traceback", html)
+
     def test_privacy_page_explains_reminders(self):
         self.assertIn("Monthly reminders", pages.privacy_page())
 

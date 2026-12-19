@@ -28,22 +28,32 @@ app = FastAPI(
 )
 
 
+_tables_ready = False
+
+
 def create_missing_tables():
     """Create any missing tables when a database is configured.
 
-    Runs once at startup. It never changes or deletes existing tables, and
-    if the database can't be reached the site still starts; only the
-    database pages fail.
+    Runs at startup, and again before the next database use if startup
+    couldn't reach the database (for example, a password fixed later).
+    It never changes or deletes existing tables, and if the database
+    can't be reached the site still starts; only the database pages fail.
+    Returns True once the tables are ready.
     """
-    if not os.environ.get("DATABASE_URL"):
-        return
+    global _tables_ready
+    if _tables_ready or not os.environ.get("DATABASE_URL"):
+        return _tables_ready
     try:
         from app.models.user import Base
         from app.database.database import engine
         Base.metadata.create_all(engine)
+        _tables_ready = True
         print("Database tables are ready.")
     except Exception as exc:  # keep the site up even if the database isn't
-        print(f"Could not create database tables: {exc}")
+        original = getattr(exc, "orig", None) or exc
+        lines = str(original).strip().splitlines()
+        print(f"Could not create database tables: {type(original).__name__}: {lines[0] if lines else ''}")
+    return _tables_ready
 
 
 create_missing_tables()
@@ -1004,6 +1014,14 @@ def results(
     return pages.results_page(result, signup=reminders.signups_enabled())
 
 
+def db_error_summary(exc):
+    """First line of the driver's message only, so logs never hold
+    visitors' email addresses or the database password."""
+    original = getattr(exc, "orig", None) or exc
+    first_line = str(original).strip().splitlines()[0] if str(original).strip() else ""
+    return f"{type(original).__name__}: {first_line}"
+
+
 # ---- Monthly reminder signups ------------------------------------------
 # Only the email address, signup date and an unsubscribe token are saved.
 
@@ -1029,6 +1047,9 @@ def reminder_signup(
             status_code=400,
         )
 
+    if not create_missing_tables():
+        return HTMLResponse(pages.reminder_error_page(), status_code=503)
+
     db = SessionLocal()
 
     try:
@@ -1043,6 +1064,10 @@ def reminder_signup(
                 unsubscribe_token=reminders.new_token(),
             ))
             db.commit()
+    except Exception as exc:
+        db.rollback()
+        print(f"Reminder signup could not reach the database: {db_error_summary(exc)}")
+        return HTMLResponse(pages.reminder_error_page(), status_code=503)
     finally:
         db.close()
 
@@ -1061,6 +1086,9 @@ def reminder_stop(token: str = Form("")):
     if not reminders.signups_enabled() or not token:
         return pages.unsubscribed_page(False)
 
+    if not create_missing_tables():
+        return HTMLResponse(pages.reminder_error_page(), status_code=503)
+
     db = SessionLocal()
 
     try:
@@ -1069,6 +1097,10 @@ def reminder_stop(token: str = Form("")):
         if found:
             db.delete(sub)
             db.commit()
+    except Exception as exc:
+        db.rollback()
+        print(f"Reminder stop could not reach the database: {db_error_summary(exc)}")
+        return HTMLResponse(pages.reminder_error_page(), status_code=503)
     finally:
         db.close()
 
