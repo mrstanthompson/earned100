@@ -74,3 +74,11 @@ Members sign in with a one-time link emailed to them; there are no passwords.
 - Signing in sets an `e100_session` cookie (HttpOnly, Secure, SameSite=Lax) for 30 days. `/account` shows the member's page; `/signout` ends the session.
 - Only SHA-256 hashes of links and cookies are stored (tables `login_links` and `member_sessions`; accounts live in `users`).
 - Sign-in turns on when both `DATABASE_URL` and `RESEND_API_KEY` are set. Until then `/signin` shows "Accounts are coming soon".
+
+## Wins wall
+
+Signed-in members share wins at `/wins/new` using four templates (small win, progress update, lesson learned, milestone). Posts show on `/wins` only after the owner approves them.
+
+- Each post shows the name the member picks, their level if they choose one, and the date. Never their email.
+- The form refuses long numbers (account, card or phone numbers), email addresses and links. Members can post 3 times a day and delete their own posts from `/account`.
+- The owner reviews posts at `/wins/review` after signing in. Set `OWNER_EMAIL` in the app settings to the owner's email (several addresses can be separated by commas). Without it, nobody can open the review page.
