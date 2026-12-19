@@ -28,22 +28,32 @@ app = FastAPI(
 )
 
 
+_tables_ready = False
+
+
 def create_missing_tables():
     """Create any missing tables when a database is configured.
 
-    Runs once at startup. It never changes or deletes existing tables, and
-    if the database can't be reached the site still starts; only the
-    database pages fail.
+    Runs at startup, and again before the next database use if startup
+    couldn't reach the database (for example, a password fixed later).
+    It never changes or deletes existing tables, and if the database
+    can't be reached the site still starts; only the database pages fail.
+    Returns True once the tables are ready.
     """
-    if not os.environ.get("DATABASE_URL"):
-        return
+    global _tables_ready
+    if _tables_ready or not os.environ.get("DATABASE_URL"):
+        return _tables_ready
     try:
         from app.models.user import Base
         from app.database.database import engine
         Base.metadata.create_all(engine)
+        _tables_ready = True
         print("Database tables are ready.")
     except Exception as exc:  # keep the site up even if the database isn't
-        print(f"Could not create database tables: {exc}")
+        original = getattr(exc, "orig", None) or exc
+        lines = str(original).strip().splitlines()
+        print(f"Could not create database tables: {type(original).__name__}: {lines[0] if lines else ''}")
+    return _tables_ready
 
 
 create_missing_tables()
@@ -1037,6 +1047,9 @@ def reminder_signup(
             status_code=400,
         )
 
+    if not create_missing_tables():
+        return HTMLResponse(pages.reminder_error_page(), status_code=503)
+
     db = SessionLocal()
 
     try:
@@ -1072,6 +1085,9 @@ def reminder_stop_confirm(token: str = ""):
 def reminder_stop(token: str = Form("")):
     if not reminders.signups_enabled() or not token:
         return pages.unsubscribed_page(False)
+
+    if not create_missing_tables():
+        return HTMLResponse(pages.reminder_error_page(), status_code=503)
 
     db = SessionLocal()
 
