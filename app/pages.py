@@ -306,6 +306,12 @@ def privacy_page():
     <li>You can delete your posts any time from your account page, and your replies from the post they're on.</li>
     <li>Replies show the name you choose and are reviewed before they show. Cheers show only as a count, never who cheered.</li>
   </ul>
+  <h2>Members 13 and older</h2>
+  <ul>
+    <li>Accounts are for people 13 and older. We don't knowingly collect anything from children under 13. If you think a child under 13 has an account, write to us and we'll delete it.</li>
+    <li>Earned100 has no private messages and no profiles, and posts can't include contact details, usernames, links or where someone lives or goes to school.</li>
+    <li>If you're under 18, please talk with a parent or guardian before you post. A parent can ask us to delete their teen's account or posts.</li>
+  </ul>
   <h2>Not advice</h2>
   <p>Earned100 is an educational tool. Your score and suggested steps are general guidance, not financial, tax or legal advice.</p>
   <h2>Questions</h2>
@@ -564,9 +570,11 @@ def signin_page(error=None, email=""):
   {err}
   <form action="/signin" method="post">
     <p><label>Email address<br>{_email_box(email)}</label></p>
+    <p><label><input type="checkbox" name="age_ok" value="yes" required> I'm 13 or older.</label></p>
     <button class="btn" type="submit">Email me a sign-in link</button>
   </form>
-  <p class="note">New here? The same link creates your free account. We save only your email address. <a href="/privacy">Privacy</a></p>
+  <p class="note">New here? The same link creates your free account. Accounts are for people 13 and older.
+  We save only your email address. <a href="/privacy">Privacy</a> · <a href="/community-rules">Community rules</a></p>
 </section>
 """
     return layout("Sign in to Earned100", body)
@@ -700,10 +708,61 @@ def _cheer_bar(post, signed_in, cheered=False, link=True):
     return f'<p style="margin:10px 0 0">{button} <span class="note">{count}</span>{talk}</p>'
 
 
+def _report_button(action):
+    return (f'<form action="{action}" method="post" style="display:inline;margin-left:10px">'
+            '<button type="submit" style="background:none;border:0;color:var(--muted);text-decoration:underline;'
+            'cursor:pointer;font-size:14px;padding:0">Report</button></form>')
+
+
+def report_thanks_page(back):
+    body = f"""
+<section class="center">
+  <h1>Thank you for looking out for others</h1>
+  <p>We've hidden it while we take a look.</p>
+  <p><a class="btn" href="{escape(back)}">Go back</a></p>
+</section>
+"""
+    return layout("Thanks for reporting", body)
+
+
+def community_rules_page():
+    body = f"""
+<section style="max-width:720px">
+  <h1>Community rules</h1>
+  <p>The wins wall is a place to cheer each other on. Members are 13 and older, so a few rules keep it safe and kind for everyone.</p>
+  <h2>Be kind</h2>
+  <ul>
+    <li>Celebrate every step, big or small. Everyone starts somewhere.</li>
+    <li>Share what helped you. Don't judge or give orders.</li>
+    <li>Your story is not financial advice, and neither is anyone else's.</li>
+  </ul>
+  <h2>Keep personal details private</h2>
+  <ul>
+    <li>Use a first name or nickname only.</li>
+    <li>Don't share phone numbers, email addresses, usernames, social media or links.</li>
+    <li>Don't share where you live, where you go to school, your age or your birthday.</li>
+    <li>Don't ask anyone else for theirs, and don't try to meet or talk outside Earned100.</li>
+  </ul>
+  <h2>How we keep it safe</h2>
+  <ul>
+    <li>Earned100 has no private messages and no profiles. Everything happens in the open.</li>
+    <li>Every post and reply is reviewed before it shows.</li>
+    <li>If something doesn't feel right, press Report. We hide it right away while we take a look.</li>
+    <li>If you're under 18, please talk with a parent or guardian before you post.</li>
+  </ul>
+  <p>Questions or worries? Write to <a href="mailto:{CONTACT_EMAIL}">{CONTACT_EMAIL}</a>.</p>
+</section>
+"""
+    return layout("Earned100 community rules", body)
+
+
 def wins_page(posts, signed_in=False):
     share = ('<a class="btn" href="/wins/new">Share a win</a>' if signed_in
              else '<a class="btn" href="/signin">Sign in to share a win</a>')
-    cards = "".join(_win_card(p, _cheer_bar(p, signed_in, p.get("cheered", False))) for p in posts) or (
+    def extras(p):
+        report = _report_button(f'/wins/{int(p["id"])}/report') if signed_in else ""
+        return _cheer_bar(p, signed_in, p.get("cheered", False)) + report
+    cards = "".join(_win_card(p, extras(p)) for p in posts) or (
         '<div class="card"><p>No wins posted yet. Yours could be the first.</p></div>')
     body = f"""
 <section>
@@ -712,7 +771,8 @@ def wins_page(posts, signed_in=False):
   <p>{share}</p>
 </section>
 <section>{cards}</section>
-<p class="note">Posts are members' own stories, not financial advice. We review every post before it shows.</p>
+<p class="note">Posts are members' own stories, not financial advice. We review every post and reply before it shows.
+<a href="/community-rules">Community rules</a></p>
 """
     return layout("Earned100 wins wall", body,
                   "Real progress from Earned100 members: small wins, milestones and lessons learned.")
@@ -740,10 +800,11 @@ def win_form_page(error=None, values=None):
     <fieldset><legend>What kind of post?</legend>{types}</fieldset>
     <p><label>Title<br><input name="title" required maxlength="{_wins.MAX_TITLE}" value="{escape(v.get("title", ""))}" {box}></label></p>
     <p><label>Your story<br><textarea name="body" required maxlength="{_wins.MAX_BODY}" rows="7" {box}>{escape(v.get("body", ""))}</textarea></label></p>
-    <p><label>Name to show (a first name or nickname)<br><input name="display_name" required maxlength="{_wins.MAX_NAME}" value="{escape(v.get("display_name", ""))}" {box}></label></p>
+    <p><label>Name to show (one first name or nickname)<br><input name="display_name" required maxlength="{_wins.MAX_NAME}" value="{escape(v.get("display_name", ""))}" {box}></label></p>
     <p><label>Your level (optional)<br><select name="level" {box}>{levels}</select></label></p>
-    <p class="note">Please leave out account numbers, emails, links and anything you'd rather keep private.
-    We review each post before it shows, and you can delete it any time from your account page.</p>
+    <p class="note">Please leave out contact details, usernames, links, where you live or go to school, your age
+    and account numbers. We review each post before it shows, and you can delete it any time from your account page.
+    <a href="/community-rules">Community rules</a></p>
     <button class="btn" type="submit">Send for review</button>
   </form>
 </section>
@@ -751,12 +812,14 @@ def win_form_page(error=None, values=None):
     return layout("Share a win", body)
 
 
-def _reply_card(r, mine=False, actions=""):
+def _reply_card(r, mine=False, actions="", can_report=False):
     text = "<br>".join(escape(line) for line in r["body"].split("\n"))
     delete = (f'<form action="/wins/replies/{int(r["id"])}/delete" method="post" style="display:inline">'
               '<button type="submit" class="btn secondary" style="padding:4px 12px;font-size:14px">Delete</button></form>'
               if mine else "")
     pending = ' · <em>waiting for review</em>' if r.get("status") == "pending" else ""
+    if can_report and not mine and r.get("status") == "approved":
+        delete += _report_button(f'/wins/replies/{int(r["id"])}/report')
     return f"""
 <div class="card" style="margin:0 0 10px 24px;padding:16px">
   <p class="note" style="margin:0 0 4px">{escape(r["display_name"])} · {_date(r["created_at"])}{pending}</p>
@@ -770,7 +833,8 @@ def win_detail_page(post, replies, signed_in=False, cheered=False, my_user_id=No
                     error=None, values=None):
     v = values or {}
     box = 'style="width:100%;padding:12px;border:1px solid var(--line);border-radius:10px;font-size:16px"'
-    shown = "".join(_reply_card(r, mine=(my_user_id is not None and r.get("user_id") == my_user_id))
+    shown = "".join(_reply_card(r, mine=(my_user_id is not None and r.get("user_id") == my_user_id),
+                                can_report=signed_in)
                     for r in replies) or '<p class="note" style="margin-left:24px">No replies yet. Be the first to cheer them on.</p>'
     err = f'<p class="error">{escape(error)}</p>' if error else ""
     ideas = "".join(f"<li>{escape(i)}</li>" for i in _wins.REPLY_IDEAS)
@@ -783,8 +847,9 @@ def win_detail_page(post, replies, signed_in=False, cheered=False, my_user_id=No
   {err}
   <form action="/wins/{int(post["id"])}/replies" method="post">
     <p><label>Your reply<br><textarea name="body" required maxlength="{_wins.MAX_REPLY}" rows="4" {box}>{escape(v.get("body", ""))}</textarea></label></p>
-    <p><label>Name to show (a first name or nickname)<br><input name="display_name" required maxlength="{_wins.MAX_NAME}" value="{escape(v.get("display_name", ""))}" {box}></label></p>
-    <p class="note">Every reply is reviewed before it shows, to keep this a kind place.</p>
+    <p><label>Name to show (one first name or nickname)<br><input name="display_name" required maxlength="{_wins.MAX_NAME}" value="{escape(v.get("display_name", ""))}" {box}></label></p>
+    <p class="note">Every reply is reviewed before it shows. Please keep contact details, usernames,
+    links and where you live or go to school out of it. <a href="/community-rules">Community rules</a></p>
     <button class="btn" type="submit">Send my reply</button>
   </form>
 </section>
@@ -793,7 +858,8 @@ def win_detail_page(post, replies, signed_in=False, cheered=False, my_user_id=No
         form = '<section class="card"><p><a class="btn" href="/signin">Sign in to reply</a></p></section>'
     body = f"""
 <p><a href="/wins">&larr; All wins</a></p>
-{_win_card(post, _cheer_bar(post, signed_in, cheered, link=False))}
+{_win_card(post, _cheer_bar(post, signed_in, cheered, link=False)
+           + (_report_button(f'/wins/{int(post["id"])}/report') if signed_in else ""))}
 <section><h2>Replies</h2>{shown}</section>
 {form}
 """

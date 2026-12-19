@@ -86,3 +86,11 @@ Signed-in members share wins at `/wins/new` using four templates (small win, pro
 ### Cheers and replies
 
 Each approved win has its own page at `/wins/{id}`. Signed-in members can cheer a post (one cheer each; a second tap takes it back) and write an encouraging reply. Cheers show only as a count. Replies wait for the owner's approval at `/wins/review`, use the same private-details checks as posts, are limited to 10 per member a day, and members can delete their own. Deleting a post removes its cheers and replies.
+
+### Safety for members 13 and older
+
+- Sign-in asks members to confirm they're 13 or older; nothing is saved for anyone who doesn't.
+- There are no private messages, profiles, follows or photo uploads. Everything is public and reviewed first.
+- Posts, replies and names refuse email addresses, phone and long numbers, links and website names, @handles, social and messaging app names, "contact me" phrases, street addresses, zip codes, school names, ages, birthdays and full names (`app/wins.py`). Display names are one word of letters.
+- Any member can press Report on a post or reply. It's hidden at once and goes back to `/wins/review`.
+- `/community-rules` explains the rules, and the Privacy page covers members under 18.

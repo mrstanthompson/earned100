@@ -1275,13 +1275,18 @@ def signin_form(request: Request):
 
 
 @app.post("/signin", response_class=HTMLResponse)
-def signin_request(email: str = Form("")):
+def signin_request(email: str = Form(""), age_ok: str = Form("")):
     if not signin_enabled():
         return pages.signin_unavailable_page()
 
     cleaned = reminders.clean_email(email)
     if not cleaned:
         return HTMLResponse(pages.signin_page("Please enter a valid email address.", email), status_code=400)
+    if age_ok != "yes":
+        # Accounts are for people 13 and older. Nothing is saved for anyone younger.
+        return HTMLResponse(pages.signin_page(
+            "Earned100 accounts are for people 13 and older. The assessment and calculators "
+            "work without an account."), status_code=400)
 
     if not create_missing_tables():
         return HTMLResponse(pages.reminder_error_page(), status_code=503)
@@ -1729,3 +1734,42 @@ def win_reply_approve(reply_id: int, request: Request):
 @app.post("/wins/replies/{reply_id}/decline")
 def win_reply_decline(reply_id: int, request: Request):
     return _set_reply_status(request, reply_id, wins.DECLINED)
+
+
+# ---- Community safety ------------------------------------------------------
+
+@app.get("/community-rules", response_class=HTMLResponse)
+def community_rules():
+    return pages.community_rules_page()
+
+
+def _report(request, model, item_id, back):
+    """Any signed-in member can report a post or reply. It's hidden right
+    away and goes back to the owner's review page."""
+    member = current_member_record(request)
+    if not member:
+        return RedirectResponse("/signin", status_code=303)
+    db = SessionLocal()
+    try:
+        item = db.query(model).filter(model.id == item_id, model.status == wins.APPROVED).first()
+        if item:
+            item.status = wins.PENDING
+            db.commit()
+            print(f"A member reported {model.__tablename__} #{item_id}.")
+    except Exception as exc:
+        db.rollback()
+        print(f"Report could not reach the database: {db_error_summary(exc)}")
+        return HTMLResponse(pages.reminder_error_page(), status_code=503)
+    finally:
+        db.close()
+    return pages.report_thanks_page(back)
+
+
+@app.post("/wins/{post_id}/report", response_class=HTMLResponse)
+def win_report(post_id: int, request: Request):
+    return _report(request, WinPost, post_id, "/wins")
+
+
+@app.post("/wins/replies/{reply_id}/report", response_class=HTMLResponse)
+def win_reply_report(reply_id: int, request: Request):
+    return _report(request, WinReply, reply_id, "/wins")
