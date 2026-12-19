@@ -303,7 +303,8 @@ def privacy_page():
   <ul>
     <li>Posts you share go to the public wins wall after we review them. They show the name you choose, your level if you pick one, and the date. Never your email address.</li>
     <li>You don't need to share dollar amounts, and the form won't accept account numbers, email addresses or links.</li>
-    <li>You can delete your posts any time from your account page.</li>
+    <li>You can delete your posts any time from your account page, and your replies from the post they're on.</li>
+    <li>Replies show the name you choose and are reviewed before they show. Cheers show only as a count, never who cheered.</li>
   </ul>
   <h2>Not advice</h2>
   <p>Earned100 is an educational tool. Your score and suggested steps are general guidance, not financial, tax or legal advice.</p>
@@ -682,10 +683,27 @@ def _win_card(post, actions=""):
 """
 
 
+def _cheer_bar(post, signed_in, cheered=False, link=True):
+    pid = int(post["id"])
+    cheers = int(post.get("cheers", 0))
+    replies = int(post.get("replies", 0))
+    count = f"{cheers} cheer{'s' if cheers != 1 else ''}"
+    if signed_in:
+        label = "Cheered" if cheered else "Cheer them on"
+        button = (f'<form action="/wins/{pid}/cheer" method="post" style="display:inline">'
+                  f'<button class="btn{" secondary" if cheered else ""}" type="submit" '
+                  f'style="padding:8px 16px;font-size:15px">{label}</button></form>')
+    else:
+        button = '<a href="/signin">Sign in to cheer</a>'
+    talk = (f' · <a href="/wins/{pid}">{replies} repl{"ies" if replies != 1 else "y"}, add yours</a>'
+            if link else "")
+    return f'<p style="margin:10px 0 0">{button} <span class="note">{count}</span>{talk}</p>'
+
+
 def wins_page(posts, signed_in=False):
     share = ('<a class="btn" href="/wins/new">Share a win</a>' if signed_in
              else '<a class="btn" href="/signin">Sign in to share a win</a>')
-    cards = "".join(_win_card(p) for p in posts) or (
+    cards = "".join(_win_card(p, _cheer_bar(p, signed_in, p.get("cheered", False))) for p in posts) or (
         '<div class="card"><p>No wins posted yet. Yours could be the first.</p></div>')
     body = f"""
 <section>
@@ -733,6 +751,66 @@ def win_form_page(error=None, values=None):
     return layout("Share a win", body)
 
 
+def _reply_card(r, mine=False, actions=""):
+    text = "<br>".join(escape(line) for line in r["body"].split("\n"))
+    delete = (f'<form action="/wins/replies/{int(r["id"])}/delete" method="post" style="display:inline">'
+              '<button type="submit" class="btn secondary" style="padding:4px 12px;font-size:14px">Delete</button></form>'
+              if mine else "")
+    pending = ' · <em>waiting for review</em>' if r.get("status") == "pending" else ""
+    return f"""
+<div class="card" style="margin:0 0 10px 24px;padding:16px">
+  <p class="note" style="margin:0 0 4px">{escape(r["display_name"])} · {_date(r["created_at"])}{pending}</p>
+  <p style="margin:0 0 6px">{text}</p>
+  {delete}{actions}
+</div>
+"""
+
+
+def win_detail_page(post, replies, signed_in=False, cheered=False, my_user_id=None,
+                    error=None, values=None):
+    v = values or {}
+    box = 'style="width:100%;padding:12px;border:1px solid var(--line);border-radius:10px;font-size:16px"'
+    shown = "".join(_reply_card(r, mine=(my_user_id is not None and r.get("user_id") == my_user_id))
+                    for r in replies) or '<p class="note" style="margin-left:24px">No replies yet. Be the first to cheer them on.</p>'
+    err = f'<p class="error">{escape(error)}</p>' if error else ""
+    ideas = "".join(f"<li>{escape(i)}</li>" for i in _wins.REPLY_IDEAS)
+    if signed_in:
+        form = f"""
+<section class="card" id="reply">
+  <h2>Add an encouraging reply</h2>
+  <p>A few kind words go a long way. Some ideas:</p>
+  <ul>{ideas}</ul>
+  {err}
+  <form action="/wins/{int(post["id"])}/replies" method="post">
+    <p><label>Your reply<br><textarea name="body" required maxlength="{_wins.MAX_REPLY}" rows="4" {box}>{escape(v.get("body", ""))}</textarea></label></p>
+    <p><label>Name to show (a first name or nickname)<br><input name="display_name" required maxlength="{_wins.MAX_NAME}" value="{escape(v.get("display_name", ""))}" {box}></label></p>
+    <p class="note">Every reply is reviewed before it shows, to keep this a kind place.</p>
+    <button class="btn" type="submit">Send my reply</button>
+  </form>
+</section>
+"""
+    else:
+        form = '<section class="card"><p><a class="btn" href="/signin">Sign in to reply</a></p></section>'
+    body = f"""
+<p><a href="/wins">&larr; All wins</a></p>
+{_win_card(post, _cheer_bar(post, signed_in, cheered, link=False))}
+<section><h2>Replies</h2>{shown}</section>
+{form}
+"""
+    return layout(f'{post["title"]} | Earned100 wins', body)
+
+
+def reply_sent_page(post_id):
+    body = f"""
+<section class="center">
+  <h1>Thank you for the encouragement</h1>
+  <p>Your reply will show under the post once it's reviewed.</p>
+  <p><a class="btn" href="/wins/{int(post_id)}">Back to the post</a></p>
+</section>
+"""
+    return layout("Thanks for your reply", body)
+
+
 def win_sent_page():
     body = """
 <section class="center">
@@ -744,20 +822,31 @@ def win_sent_page():
     return layout("Thanks for sharing", body)
 
 
-def win_review_page(posts):
+def win_review_page(posts, replies=None):
     def actions(p):
         return f"""
   <form action="/wins/{int(p["id"])}/approve" method="post" style="display:inline"><button class="btn" type="submit">Approve</button></form>
   <form action="/wins/{int(p["id"])}/decline" method="post" style="display:inline;margin-left:8px"><button class="btn secondary" type="submit">Decline</button></form>
 """
     cards = "".join(_win_card(p, actions(p)) for p in posts) or (
-        '<div class="card"><p>Nothing waiting for review.</p></div>')
+        '<div class="card"><p>No posts waiting.</p></div>')
+
+    def reply_actions(r):
+        rid = int(r["id"])
+        return f"""
+  <p class="note" style="margin:6px 0">Reply to: <a href="/wins/{int(r["post_id"])}">{escape(r.get("post_title", "a post"))}</a></p>
+  <form action="/wins/replies/{rid}/approve" method="post" style="display:inline"><button class="btn" type="submit">Approve</button></form>
+  <form action="/wins/replies/{rid}/decline" method="post" style="display:inline;margin-left:8px"><button class="btn secondary" type="submit">Decline</button></form>
+"""
+    reply_cards = "".join(_reply_card(r, actions=reply_actions(r)) for r in (replies or [])) or (
+        '<div class="card"><p>No replies waiting.</p></div>')
     body = f"""
 <section>
-  <h1>Posts waiting for review</h1>
-  <p>Approve a post to show it on the wins wall, or decline it to keep it off.</p>
+  <h1>Waiting for review</h1>
+  <p>Approve to show it on the wins wall, or decline to keep it off.</p>
 </section>
-<section>{cards}</section>
+<section><h2>Posts</h2>{cards}</section>
+<section><h2>Replies</h2>{reply_cards}</section>
 """
     return layout("Review wins", body)
 

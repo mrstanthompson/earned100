@@ -21,6 +21,8 @@ from app import auth
 from app.models.user import User
 from app.models.auth_tables import LoginLink, MemberSession
 from app.models.win_post import WinPost
+from app.models.win_extras import WinCheer, WinReply
+from sqlalchemy import func
 from app import wins
 from fastapi.responses import PlainTextResponse
 from fastapi import Request
@@ -1423,19 +1425,47 @@ def _post_dict(p):
             "status": p.status, "created_at": p.created_at}
 
 
+def _add_counts(db, posts, user_id=None):
+    """Add cheer and approved-reply counts, and whether this member cheered."""
+    ids = [p["id"] for p in posts]
+    if not ids:
+        return posts
+    cheers = dict(db.query(WinCheer.post_id, func.count(WinCheer.id))
+                  .filter(WinCheer.post_id.in_(ids)).group_by(WinCheer.post_id).all())
+    replies = dict(db.query(WinReply.post_id, func.count(WinReply.id))
+                   .filter(WinReply.post_id.in_(ids), WinReply.status == wins.APPROVED)
+                   .group_by(WinReply.post_id).all())
+    mine = set()
+    if user_id is not None:
+        mine = {pid for (pid,) in db.query(WinCheer.post_id)
+                .filter(WinCheer.post_id.in_(ids), WinCheer.user_id == user_id).all()}
+    for p in posts:
+        p["cheers"] = cheers.get(p["id"], 0)
+        p["replies"] = replies.get(p["id"], 0)
+        p["cheered"] = p["id"] in mine
+    return posts
+
+
+def _reply_dict(r):
+    return {"id": r.id, "post_id": r.post_id, "user_id": r.user_id, "display_name": r.display_name,
+            "body": r.body, "status": r.status, "created_at": r.created_at}
+
+
 @app.get("/wins", response_class=HTMLResponse)
 def wins_wall(request: Request):
     posts = []
+    member = current_member_record(request)
     if os.environ.get("DATABASE_URL") and create_missing_tables():
         db = SessionLocal()
         try:
             posts = [_post_dict(p) for p in db.query(WinPost).filter(WinPost.status == wins.APPROVED)
                      .order_by(WinPost.id.desc()).limit(50).all()]
+            _add_counts(db, posts, member[0] if member else None)
         except Exception as exc:
             print(f"Wins wall could not reach the database: {db_error_summary(exc)}")
         finally:
             db.close()
-    return pages.wins_page(posts, signed_in=current_member(request) is not None)
+    return pages.wins_page(posts, signed_in=member is not None)
 
 
 @app.get("/wins/new", response_class=HTMLResponse)
@@ -1488,8 +1518,11 @@ def win_delete(post_id: int, request: Request):
         return RedirectResponse("/signin", status_code=303)
     db = SessionLocal()
     try:
-        # Members can delete only their own posts.
-        db.query(WinPost).filter(WinPost.id == post_id, WinPost.user_id == member[0]).delete()
+        # Members can delete only their own posts; the cheers and replies go with it.
+        deleted = db.query(WinPost).filter(WinPost.id == post_id, WinPost.user_id == member[0]).delete()
+        if deleted:
+            db.query(WinCheer).filter(WinCheer.post_id == post_id).delete()
+            db.query(WinReply).filter(WinReply.post_id == post_id).delete()
         db.commit()
     except Exception as exc:
         db.rollback()
@@ -1512,9 +1545,15 @@ def win_review(request: Request):
     try:
         posts = [_post_dict(p) for p in db.query(WinPost).filter(WinPost.status == wins.PENDING)
                  .order_by(WinPost.id).all()]
+        replies = []
+        for r in db.query(WinReply).filter(WinReply.status == wins.PENDING).order_by(WinReply.id).all():
+            item = _reply_dict(r)
+            parent = db.query(WinPost).filter(WinPost.id == r.post_id).first()
+            item["post_title"] = parent.title if parent else "a deleted post"
+            replies.append(item)
     finally:
         db.close()
-    return pages.win_review_page(posts)
+    return pages.win_review_page(posts, replies)
 
 
 def _set_status(request, post_id, status):
@@ -1542,3 +1581,151 @@ def win_approve(post_id: int, request: Request):
 @app.post("/wins/{post_id}/decline")
 def win_decline(post_id: int, request: Request):
     return _set_status(request, post_id, wins.DECLINED)
+
+
+# ---- Cheers and replies ----------------------------------------------------
+# Cheers show only as a count. Replies, like posts, wait for the owner's approval.
+
+def _approved_post(db, post_id):
+    return db.query(WinPost).filter(WinPost.id == post_id, WinPost.status == wins.APPROVED).first()
+
+
+def _detail(request, post_id, error=None, values=None, status_code=200):
+    member = current_member_record(request)
+    user_id = member[0] if member else None
+    if not os.environ.get("DATABASE_URL") or not create_missing_tables():
+        raise HTTPException(status_code=404)
+    db = SessionLocal()
+    try:
+        row = _approved_post(db, post_id)
+        if not row:
+            raise HTTPException(status_code=404)
+        post = _add_counts(db, [_post_dict(row)], user_id)[0]
+        # Everyone sees approved replies; members also see their own waiting ones.
+        query = db.query(WinReply).filter(WinReply.post_id == post_id)
+        replies = [_reply_dict(r) for r in query.order_by(WinReply.id).all()
+                   if r.status == wins.APPROVED or (user_id is not None and r.user_id == user_id
+                                                     and r.status == wins.PENDING)]
+    except HTTPException:
+        raise
+    except Exception as exc:
+        print(f"Win page could not reach the database: {db_error_summary(exc)}")
+        return HTMLResponse(pages.reminder_error_page(), status_code=503)
+    finally:
+        db.close()
+    return HTMLResponse(pages.win_detail_page(post, replies, signed_in=member is not None,
+                                              cheered=post["cheered"], my_user_id=user_id,
+                                              error=error, values=values), status_code=status_code)
+
+
+@app.get("/wins/{post_id}", response_class=HTMLResponse)
+def win_detail(post_id: int, request: Request):
+    return _detail(request, post_id)
+
+
+@app.post("/wins/{post_id}/cheer")
+def win_cheer(post_id: int, request: Request):
+    member = current_member_record(request)
+    if not member:
+        return RedirectResponse("/signin", status_code=303)
+    db = SessionLocal()
+    try:
+        if _approved_post(db, post_id):
+            existing = db.query(WinCheer).filter(WinCheer.post_id == post_id,
+                                                 WinCheer.user_id == member[0]).first()
+            # A second tap takes the cheer back.
+            if existing:
+                db.delete(existing)
+            else:
+                db.add(WinCheer(post_id=post_id, user_id=member[0]))
+            db.commit()
+    except Exception as exc:
+        db.rollback()
+        print(f"Cheer could not reach the database: {db_error_summary(exc)}")
+    finally:
+        db.close()
+    back = request.headers.get("referer", "")
+    target = f"/wins/{post_id}" if back.endswith(f"/wins/{post_id}") else "/wins"
+    return RedirectResponse(target, status_code=303)
+
+
+@app.post("/wins/{post_id}/replies", response_class=HTMLResponse)
+def win_reply(post_id: int, request: Request, body: str = Form(""), display_name: str = Form("")):
+    member = current_member_record(request)
+    if not member:
+        return RedirectResponse("/signin", status_code=303)
+    values = {"body": body, "display_name": display_name}
+    reply, error = wins.clean_reply(body, display_name)
+    if error:
+        return _detail(request, post_id, error, values, 400)
+    db = SessionLocal()
+    try:
+        if not _approved_post(db, post_id):
+            raise HTTPException(status_code=404)
+        at = auth.now()
+        recent = [r.created_at for r in db.query(WinReply).filter(WinReply.user_id == member[0]).all()]
+        if wins.too_many_replies_today(recent, at):
+            db.close()
+            return _detail(request, post_id,
+                           "You've sent 10 replies today. Thank you for cheering people on! Please come back tomorrow.",
+                           values, 429)
+        db.add(WinReply(post_id=post_id, user_id=member[0], status=wins.PENDING, created_at=at, **reply))
+        db.commit()
+    except HTTPException:
+        raise
+    except Exception as exc:
+        db.rollback()
+        print(f"Reply could not reach the database: {db_error_summary(exc)}")
+        return HTMLResponse(pages.reminder_error_page(), status_code=503)
+    finally:
+        db.close()
+    return pages.reply_sent_page(post_id)
+
+
+@app.post("/wins/replies/{reply_id}/delete")
+def win_reply_delete(reply_id: int, request: Request):
+    member = current_member_record(request)
+    if not member:
+        return RedirectResponse("/signin", status_code=303)
+    db = SessionLocal()
+    post_id = None
+    try:
+        # Members can delete only their own replies.
+        reply = db.query(WinReply).filter(WinReply.id == reply_id, WinReply.user_id == member[0]).first()
+        if reply:
+            post_id = reply.post_id
+            db.delete(reply)
+            db.commit()
+    except Exception as exc:
+        db.rollback()
+        print(f"Reply delete could not reach the database: {db_error_summary(exc)}")
+    finally:
+        db.close()
+    return RedirectResponse(f"/wins/{post_id}" if post_id else "/wins", status_code=303)
+
+
+def _set_reply_status(request, reply_id, status):
+    _owner_or_404(request)
+    db = SessionLocal()
+    try:
+        reply = db.query(WinReply).filter(WinReply.id == reply_id).first()
+        if reply:
+            reply.status = status
+            db.commit()
+    except Exception as exc:
+        db.rollback()
+        print(f"Reply review could not reach the database: {db_error_summary(exc)}")
+        return HTMLResponse(pages.reminder_error_page(), status_code=503)
+    finally:
+        db.close()
+    return RedirectResponse("/wins/review", status_code=303)
+
+
+@app.post("/wins/replies/{reply_id}/approve")
+def win_reply_approve(reply_id: int, request: Request):
+    return _set_reply_status(request, reply_id, wins.APPROVED)
+
+
+@app.post("/wins/replies/{reply_id}/decline")
+def win_reply_decline(reply_id: int, request: Request):
+    return _set_reply_status(request, reply_id, wins.DECLINED)

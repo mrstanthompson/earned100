@@ -22,6 +22,10 @@ PUBLIC = {
     # Wins wall: the wall is public; posting needs a member; review needs the owner's sign-in.
     ("get", "/wins"), ("get", "/wins/new"), ("post", "/wins"), ("post", "/wins/{post_id}/delete"),
     ("get", "/wins/review"), ("post", "/wins/{post_id}/approve"), ("post", "/wins/{post_id}/decline"),
+    # Cheers and replies: reading is public; cheering and replying need a member; review needs the owner.
+    ("get", "/wins/{post_id}"), ("post", "/wins/{post_id}/cheer"), ("post", "/wins/{post_id}/replies"),
+    ("post", "/wins/replies/{reply_id}/delete"),
+    ("post", "/wins/replies/{reply_id}/approve"), ("post", "/wins/replies/{reply_id}/decline"),
 }
 
 
