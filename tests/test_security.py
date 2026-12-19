@@ -32,6 +32,8 @@ PUBLIC = {
     ("get", "/checkin"), ("post", "/checkin"), ("post", "/checkin/delete"),
     # Saved score history: private to the signed-in member.
     ("post", "/scores/save"), ("get", "/scores"), ("post", "/scores/{score_id}/delete"), ("post", "/scores/delete-all"),
+    # Savings goals: private to the signed-in member.
+    ("get", "/my-goals"), ("post", "/my-goals"), ("post", "/my-goals/{goal_id}/add"), ("post", "/my-goals/{goal_id}/delete"),
 }
 
 

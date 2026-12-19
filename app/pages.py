@@ -358,6 +358,11 @@ def privacy_page():
     <li>If you're signed in and press Save on your results, we save your score, your level, the points for each area and the date. We never save your answers.</li>
     <li>Saved scores are private to you. You can delete one or all of them any time from your progress page.</li>
   </ul>
+  <h2>Savings goals</h2>
+  <ul>
+    <li>If you set a savings goal, we save its name, kind, target amount, target date and the amounts you add.</li>
+    <li>Goals are private to you and never appear on the wins wall. You can delete a goal any time, and its amounts go with it.</li>
+  </ul>
   <h2>Weekly check-ins</h2>
   <ul>
     <li>If you do a weekly check-in, we save your answers, the step you picked and any note you write, along with the week. Nothing else.</li>
@@ -686,7 +691,7 @@ def signin_unavailable_page():
     return layout("Earned100 accounts", body)
 
 
-def account_page(email, my_posts=None, owner=False, checkin=None, scores=None):
+def account_page(email, my_posts=None, owner=False, checkin=None, scores=None, goals=None):
     review = '<p><a class="btn secondary" href="/wins/review">Review waiting posts</a></p>' if owner else ""
     body = f"""
 <section>
@@ -696,6 +701,7 @@ def account_page(email, my_posts=None, owner=False, checkin=None, scores=None):
 {_checkin_card(checkin)}
 <section class="grid">
   {_score_tile(scores)}
+  {_goals_tile(goals)}
   <div class="card"><h3>Calculators</h3><p>Plan an emergency fund or compare ways to pay off debt.</p>
     <p><a class="btn secondary" href="/calculators">Open calculators</a></p></div>
   <div class="card"><h3>Wins wall</h3><p>Share your progress and see how others are moving up.</p>
@@ -1169,3 +1175,110 @@ def score_saved_page(score, level):
 </section>
 """
     return layout("Score saved", body)
+
+
+
+# ---- Savings goals -----------------------------------------------------------------
+
+from app import goals as _goals
+
+
+def _goals_tile(goals):
+    if goals is None:
+        return ""
+    active = [g for g in goals if not g.get("completed_on")]
+    if not active:
+        return ('<div class="card"><h3>Savings goals</h3><p>Set a goal, like a $1,000 emergency fund, '
+                'and watch your progress grow.</p><p><a class="btn" href="/my-goals">Set a goal</a></p></div>')
+    g = active[0]
+    pct = _goals.percent(g["saved_cents"], g["target_cents"])
+    more = f'<p class="note">and {len(active) - 1} more</p>' if len(active) > 1 else ""
+    return f"""<div class="card"><h3>Savings goals</h3>
+    <p><strong>{escape(g["name"])}</strong>: {pct}%</p>
+    <div class="bar"><span style="width:{pct}%"></span></div>{more}
+    <p><a class="btn" href="/my-goals">See my goals</a></p></div>"""
+
+
+def _goal_card(g, today):
+    gid = int(g["id"])
+    pct = _goals.percent(g["saved_cents"], g["target_cents"])
+    done = bool(g.get("completed_on"))
+    small = 'style="background:none;border:0;color:var(--blue);text-decoration:underline;cursor:pointer;font-size:15px;padding:0"'
+    box = 'style="width:140px;padding:10px;border:1px solid var(--line);border-radius:10px;font-size:16px"'
+    add = "" if done else f"""
+  <form action="/my-goals/{gid}/add" method="post" style="margin:12px 0 0">
+    <label>Add to this goal <input name="amount" inputmode="decimal" placeholder="$50" required {box}></label>
+    <button class="btn" type="submit" style="padding:10px 18px;font-size:15px">Add</button>
+  </form>
+  <p class="note" style="margin:6px 0 0">Took money out? Enter it with a minus sign, like -20.</p>"""
+    share = ('<p><a href="/wins/new">Share this win on the wins wall</a> '
+             '<span class="note">(no amounts needed)</span></p>' if done else "")
+    return f"""
+<div class="card" style="margin-bottom:16px">
+  <p class="note" style="margin:0">{escape(_goals.KINDS.get(g["kind"], "Goal"))}{" · Reached!" if done else ""}</p>
+  <h3>{escape(g["name"])}</h3>
+  <p style="margin:4px 0"><strong>{_goals.dollars(g["saved_cents"])}</strong> of {_goals.dollars(g["target_cents"])} · {pct}%</p>
+  <div class="bar" style="height:14px"><span style="width:{pct}%"></span></div>
+  <p>{escape(_goals.plan_line(g, today))}</p>
+  {share}{add}
+  <form action="/my-goals/{gid}/delete" method="post" style="margin:12px 0 0">
+    <button type="submit" {small}>Delete this goal</button>
+  </form>
+</div>"""
+
+
+def goals_page(goals, today, error=None, values=None):
+    v = values or {}
+    err = f'<p class="error">{escape(error)}</p>' if error else ""
+    active = [g for g in goals if not g.get("completed_on")]
+    reached = [g for g in goals if g.get("completed_on")]
+    cards = "".join(_goal_card(g, today) for g in active) or (
+        '<p>No goals yet. Start with one small, clear goal below.</p>')
+    reached_html = ("<h2>Goals you've reached</h2>" + "".join(_goal_card(g, today) for g in reached)
+                    if reached else "")
+    box = 'style="width:100%;max-width:360px;padding:12px;border:1px solid var(--line);border-radius:10px;font-size:16px"'
+    kinds = "".join(
+        f'<label class="opt"><input type="radio" name="kind" value="{k}" required'
+        f'{" checked" if v.get("kind") == k else ""}>{escape(label)}</label>'
+        for k, label in _goals.KINDS.items())
+    if len(active) >= _goals.MAX_ACTIVE:
+        form = (f'<p class="note">You have {_goals.MAX_ACTIVE} goals going. Finish or delete one to add another. '
+                'Focusing on a few at a time works best.</p>')
+    else:
+        form = f"""
+  <form action="/my-goals" method="post">
+    <fieldset><legend>What kind of goal?</legend>{kinds}</fieldset>
+    <p><label>Name it (optional)<br><input name="name" maxlength="{_goals.MAX_NAME}" placeholder="Like: Car repair fund" value="{escape(v.get("name", ""))}" {box}></label></p>
+    <p><label>Target amount<br><input name="target" inputmode="decimal" placeholder="$1,000" required value="{escape(v.get("target", ""))}" {box}></label></p>
+    <p><label>Target date (optional)<br><input type="date" name="target_date" value="{escape(v.get("target_date", ""))}" {box}></label></p>
+    <button class="btn" type="submit">Set my goal</button>
+  </form>"""
+    body = f"""
+<section>
+  <h1>Your savings goals</h1>
+  <p class="lead">Name what you're working toward, then add to it as you go. Every amount counts.</p>
+  {err}
+  {cards}
+</section>
+<section class="promise">
+  <h2>Set a new goal</h2>
+  {form}
+  <p class="note">Your goals are private. Only you can see them.</p>
+</section>
+<section>{reached_html}</section>
+"""
+    return layout("Your savings goals", body)
+
+
+def goal_reached_page(goal):
+    body = f"""
+<section class="center" style="max-width:640px;margin:0 auto">
+  <h1>You reached your goal!</h1>
+  <p class="big">{escape(goal["name"])}</p>
+  <p>{_goals.dollars(goal["target_cents"])} saved. That's real, steady work, and it's worth celebrating.</p>
+  <p><a class="btn" href="/wins/new">Share this win</a>
+  <a class="btn secondary" href="/my-goals">Back to my goals</a></p>
+  <p class="note">On the wins wall you can share what you did without any amounts.</p>
+</section>
+"""
+    return layout("Goal reached", body)

@@ -102,3 +102,7 @@ Signed-in members do a 5-minute check-in at `/checkin`: how spending went, wheth
 ## Saved score history
 
 Signed-in members see "Save this score" on their results. The save works the score out again on the server from the answers, so it can't be faked, and keeps only the total, level and points for each area (`saved_scores` table), never the answers. One saved score per day; saving again replaces it. `/scores` shows a progress line chart, the latest points by area with changes, and the list of saved scores, which members can delete one at a time or all at once. The account page shows the latest score and the change since the last one. Visitors who aren't signed in see an invitation to create an account once sign-in is on.
+
+## Savings goals
+
+Signed-in members set private goals at `/my-goals` (emergency fund, pay off a debt, save for something, start investing) with a target amount and an optional date, up to 5 at a time. They add amounts as they go (a minus sign takes money back out), see a progress bar and, with a date, about how much a month keeps them on track. Reaching a goal shows a celebration with an invitation to share the win on the wins wall without amounts. Amounts are stored in whole cents (`member_goals` and `goal_entries`). Deleting a goal removes its amounts. Paths use `/my-goals` so they don't meet the older owner-only `/goals` routes.
