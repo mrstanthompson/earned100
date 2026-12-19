@@ -151,3 +151,62 @@ def compare_methods(debts, extra):
     snowball = payoff_plan(debts, extra, "snowball")
     minimums_only = payoff_plan(debts, 0, "avalanche") if extra > 0 else None
     return {"avalanche": avalanche, "snowball": snowball, "minimums_only": minimums_only}
+
+
+# ---- Budget builder --------------------------------------------------------
+# The 50/30/20 guide: about half of take-home pay for needs, 30% for wants
+# and 20% for savings and extra debt payments. A starting point, not a rule.
+
+BUDGET_GUIDE = (
+    ("needs", "Needs", 50, "Housing, utilities, groceries, insurance, transportation and minimum debt payments."),
+    ("wants", "Wants", 30, "Eating out, subscriptions, shopping, hobbies and travel."),
+    ("savings", "Savings and extra debt payments", 20, "Emergency fund, retirement, investing and paying debt faster."),
+)
+
+
+def budget_plan(take_home, needs=None, wants=None, savings=None):
+    """Split monthly take-home pay with the 50/30/20 guide and, when the
+    visitor enters what they spend now, compare the two."""
+    rows = []
+    for key, label, pct, examples in BUDGET_GUIDE:
+        rows.append({"key": key, "label": label, "guide_percent": pct,
+                     "guide_amount": round(take_home * pct / 100, 2), "examples": examples})
+    result = {"take_home": take_home, "rows": rows, "compared": False, "left_over": None, "notes": []}
+    if needs is None or wants is None:
+        return result
+
+    savings = savings or 0.0
+    actual = {"needs": needs, "wants": wants, "savings": savings}
+    for row in rows:
+        amount = actual[row["key"]]
+        row["actual_amount"] = round(amount, 2)
+        row["actual_percent"] = round(100 * amount / take_home) if take_home else 0
+    left = round(take_home - needs - wants - savings, 2)
+    result.update(compared=True, left_over=left)
+
+    notes = []
+    needs_pct = rows[0]["actual_percent"]
+    wants_pct = rows[1]["actual_percent"]
+    savings_pct = rows[2]["actual_percent"]
+    if left < 0:
+        notes.append(f"Your spending is {_plain_money(-left)} more than your take-home pay each month. "
+                     "Finding even part of that gap is the most helpful first step.")
+    elif left > 0:
+        notes.append(f"You have {_plain_money(left)} a month without a job yet. "
+                     "Giving it one, like an automatic transfer to savings, helps it count.")
+    if needs_pct > 50:
+        notes.append("Needs take more than half your pay. That's common where housing costs are high, "
+                     "so a lower savings share for now is okay. Every bit you save still counts.")
+    if wants_pct > 30:
+        notes.append("Wants are above 30%. Trimming one or two, like an unused subscription, "
+                     "can free up money for savings without changing much day to day.")
+    if savings_pct >= 20:
+        notes.append("You're saving 20% or more. That's a strong habit. Keep it going.")
+    elif savings > 0:
+        notes.append("You're already saving something each month, and that habit matters more than the amount.")
+    result["notes"] = notes
+    return result
+
+
+def _plain_money(value):
+    return f"${value:,.0f}" if value >= 100 else f"${value:,.2f}"

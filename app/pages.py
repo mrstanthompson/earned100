@@ -165,6 +165,7 @@ def home_page():
   <div class="grid">
     <div class="card"><h3>Emergency fund calculator</h3><p>How much to save for 3 or 6 months of essentials, and when you'll get there.</p><p><a href="/calculators/emergency-fund">Open the calculator</a></p></div>
     <div class="card"><h3>Debt payoff planner</h3><p>Compare avalanche and snowball, and see your debt-free date.</p><p><a href="/calculators/debt-payoff">Open the planner</a></p></div>
+    <div class="card"><h3>Budget builder</h3><p>Split your pay into needs, wants and savings, and see how you compare.</p><p><a href="/calculators/budget">Build my budget</a></p></div>
   </div>
 </section>
 
@@ -492,7 +493,7 @@ def calculators_page():
     body = """
 <section class="hero">
   <h1>Free money calculators</h1>
-  <p class="lead">Quick, private tools for two of the most common money goals. Nothing you type is saved.</p>
+  <p class="lead">Quick, private tools for the most common money goals. Nothing you type is saved.</p>
 </section>
 <section>
   <div class="grid">
@@ -502,11 +503,14 @@ def calculators_page():
     <div class="card"><h3>Debt payoff planner</h3>
       <p>Compare the avalanche and snowball methods and see your debt-free date and total interest.</p>
       <p><a class="btn" href="/calculators/debt-payoff">Open</a></p></div>
+    <div class="card"><h3>Budget builder</h3>
+      <p>Split your take-home pay into needs, wants and savings, and see how your spending compares.</p>
+      <p><a class="btn" href="/calculators/budget">Open</a></p></div>
   </div>
 </section>
 """ + CALC_CTA
     return layout("Free money calculators | Earned100", body,
-                  "Free emergency fund and debt payoff calculators from Earned100. Private, quick and no sign-up.")
+                  "Free emergency fund, debt payoff and budget calculators from Earned100. Private, quick and no sign-up.")
 
 
 def emergency_fund_page(values=None, result=None, error=None):
@@ -1282,3 +1286,57 @@ def goal_reached_page(goal):
 </section>
 """
     return layout("Goal reached", body)
+
+
+
+def budget_page(values=None, result=None, error=None):
+    v = values or {}
+
+    def val(k, d=""):
+        return escape(str(v.get(k, d)))
+    err = f'<p class="error">{escape(error)}</p>' if error else ""
+    form = f"""
+<section>
+  <h1>Budget builder</h1>
+  <p class="note">Enter your monthly take-home pay, the amount that reaches your bank after taxes. Add what you spend now
+  to see how it compares, or leave those blank. Nothing you enter is saved.</p>
+  {err}
+  <form method="post" action="/calculators/budget" class="card">
+    <div class="field"><label for="pay">Monthly take-home pay ($)</label><input id="pay" name="take_home" inputmode="decimal" value="{val('take_home')}" required></div>
+    <p class="note" style="margin:18px 0 8px"><strong>Optional:</strong> what you spend each month now</p>
+    <div class="field"><label for="needs">Needs ($)</label><input id="needs" name="needs" inputmode="decimal" value="{val('needs')}"></div>
+    <div class="field"><label for="wants">Wants ($)</label><input id="wants" name="wants" inputmode="decimal" value="{val('wants')}"></div>
+    <div class="field"><label for="save">Savings and extra debt payments ($)</label><input id="save" name="savings" inputmode="decimal" value="{val('savings')}"></div>
+    <button class="btn" type="submit">Build my budget</button>
+  </form>
+</section>"""
+    out = ""
+    if result:
+        cards = "".join(
+            f"""<div class="card"><p class="note" style="margin:0">{r["guide_percent"]}%</p><h3>{escape(r["label"])}</h3>
+<p class="big" style="font-size:32px">{_money(r["guide_amount"])}</p><p class="note">{escape(r["examples"])}</p></div>"""
+            for r in result["rows"])
+        compare = ""
+        if result["compared"]:
+            rows = "".join(
+                f"""<div class="cat-row"><div class="top"><span>{escape(r["label"])}</span>
+<span>{_money(r["actual_amount"])} · {r["actual_percent"]}% <span class="note">(guide {r["guide_percent"]}%)</span></span></div>
+<div class="bar"><span style="width:{min(100, r["actual_percent"])}%"></span></div></div>"""
+                for r in result["rows"])
+            notes = "".join(f"<p>{escape(n)}</p>" for n in result["notes"])
+            compare = f"""
+<section class="card">
+  <h2>How your spending compares</h2>
+  {rows}
+  {notes}
+</section>"""
+        out = f"""
+<section>
+  <h2>A starting budget for {_money(result["take_home"])} a month</h2>
+  <p class="note">This uses the 50/30/20 guide: about half for needs, 30% for wants and 20% for savings. It's a starting point,
+  not a rule. Adjust it to fit your life.</p>
+  <div class="grid">{cards}</div>
+</section>
+{compare}"""
+    return layout("Budget builder | Earned100", form + out + CALC_CTA,
+                  "Free 50/30/20 budget builder: split your take-home pay into needs, wants and savings, and see how your spending compares. Private, no sign-up.")

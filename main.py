@@ -2116,3 +2116,26 @@ def goal_delete(goal_id: int, request: Request):
     finally:
         db.close()
     return RedirectResponse("/my-goals", status_code=303)
+
+
+# ---- Budget builder (public calculator; nothing is saved) ------------------
+
+@app.get("/calculators/budget", response_class=HTMLResponse)
+def budget_form():
+    return pages.budget_page()
+
+
+@app.post("/calculators/budget", response_class=HTMLResponse)
+async def budget_result(request: Request):
+    form = await request.form()
+    values = {k: str(form.get(k, ""))[:20] for k in ("take_home", "needs", "wants", "savings")}
+    try:
+        pay = calc.parse_money(values["take_home"], "your monthly take-home pay", allow_zero=False)
+        needs = calc.parse_money(values["needs"], "your needs") if values["needs"].strip() else None
+        wants = calc.parse_money(values["wants"], "your wants") if values["wants"].strip() else None
+        savings = calc.parse_money(values["savings"], "your savings") if values["savings"].strip() else None
+        if (needs is None) != (wants is None):
+            raise ValueError("To compare, please enter both needs and wants, or leave both blank.")
+    except ValueError as exc:
+        return HTMLResponse(pages.budget_page(values, error=str(exc)), status_code=400)
+    return pages.budget_page(values, calc.budget_plan(pay, needs, wants, savings))

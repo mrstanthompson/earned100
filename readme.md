@@ -106,3 +106,7 @@ Signed-in members see "Save this score" on their results. The save works the sco
 ## Savings goals
 
 Signed-in members set private goals at `/my-goals` (emergency fund, pay off a debt, save for something, start investing) with a target amount and an optional date, up to 5 at a time. They add amounts as they go (a minus sign takes money back out), see a progress bar and, with a date, about how much a month keeps them on track. Reaching a goal shows a celebration with an invitation to share the win on the wins wall without amounts. Amounts are stored in whole cents (`member_goals` and `goal_entries`). Deleting a goal removes its amounts. Paths use `/my-goals` so they don't meet the older owner-only `/goals` routes.
+
+### Budget builder
+
+`/calculators/budget` splits monthly take-home pay with the 50/30/20 guide (needs, wants, savings). If a visitor also enters what they spend now, it shows each share against the guide, what's left over or overspent, and a few warm notes. Nothing is saved, and no sign-in is needed (`calculators.budget_plan`).
