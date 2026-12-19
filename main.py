@@ -23,6 +23,8 @@ from app.models.auth_tables import LoginLink, MemberSession
 from app.models.win_post import WinPost
 from app.models.win_extras import WinCheer, WinReply
 from app.models.weekly_checkin import WeeklyCheckin
+from app.models.saved_score import SavedScore
+from app import history
 from app import checkins
 from sqlalchemy import func
 from app import wins
@@ -995,6 +997,7 @@ def assessment():
 
 @app.post("/results", response_class=HTMLResponse)
 def results(
+    request: Request,
     savings: str = Form(...),
     savings_rate: str = Form(...),
     debt_health: str = Form(...),
@@ -1023,7 +1026,13 @@ def results(
             status_code=400,
         )
 
-    return pages.results_page(result, signup=reminders.signups_enabled())
+    if current_member(request):
+        save = "member"
+    elif signin_enabled():
+        save = "guest"
+    else:
+        save = None
+    return pages.results_page(result, signup=reminders.signups_enabled(), save=save, answers=answers)
 
 
 def db_error_summary(exc):
@@ -1394,12 +1403,13 @@ def account(request: Request):
         mine = [_post_dict(p) for p in db.query(WinPost).filter(WinPost.user_id == user_id)
                 .order_by(WinPost.id.desc()).all()]
         summary = _checkin_summary(db, user_id)
+        scores = _my_scores(db, user_id)
     except Exception as exc:
         print(f"Account page could not reach the database: {db_error_summary(exc)}")
-        mine = []
+        mine, scores = [], []
     finally:
         db.close()
-    return pages.account_page(email, mine, is_site_owner(email), summary)
+    return pages.account_page(email, mine, is_site_owner(email), summary, scores)
 
 
 @app.post("/signout", response_class=HTMLResponse)
@@ -1875,3 +1885,108 @@ def checkin_delete_all(request: Request):
     finally:
         db.close()
     return pages.checkins_deleted_page()
+
+
+# ---- Saved score history -------------------------------------------------
+# A member chooses to save a score. The score is worked out again on the
+# server from the answers, so it can't be faked, and only the total, level
+# and points for each area are kept. The answers themselves are not saved.
+
+def _my_scores(db, user_id):
+    rows = (db.query(SavedScore).filter(SavedScore.user_id == user_id)
+            .order_by(SavedScore.saved_on.desc()).limit(60).all())
+    return [{"id": r.id, "saved_on": r.saved_on, "score": r.score, "level": r.level,
+             "parts": r.parts or "{}"} for r in rows]
+
+
+@app.post("/scores/save", response_class=HTMLResponse)
+def score_save(
+    request: Request,
+    savings: str = Form(""),
+    savings_rate: str = Form(""),
+    debt_health: str = Form(""),
+    budgeting: str = Form(""),
+    credit_score: str = Form(""),
+    investing: str = Form(""),
+):
+    member = current_member_record(request)
+    if not member:
+        return RedirectResponse("/signin", status_code=303)
+    answers = {"savings": savings, "savings_rate": savings_rate, "debt_health": debt_health,
+               "budgeting": budgeting, "credit_score": credit_score, "investing": investing}
+    try:
+        result = score_answers(answers)
+    except ValueError:
+        return RedirectResponse("/assessment", status_code=303)
+
+    today = str(date.today())
+    db = SessionLocal()
+    try:
+        # One saved score a day: saving again the same day replaces it.
+        row = db.query(SavedScore).filter(SavedScore.user_id == member[0],
+                                          SavedScore.saved_on == today).first()
+        if not row:
+            row = SavedScore(user_id=member[0], saved_on=today, created_at=auth.now())
+            db.add(row)
+        row.score = result["score"]
+        row.level = result["level"]
+        row.parts = history.parts_json(result)
+        db.commit()
+    except Exception as exc:
+        db.rollback()
+        print(f"Score save could not reach the database: {db_error_summary(exc)}")
+        return HTMLResponse(pages.reminder_error_page(), status_code=503)
+    finally:
+        db.close()
+    return pages.score_saved_page(result["score"], result["level"])
+
+
+@app.get("/scores", response_class=HTMLResponse)
+def scores_history(request: Request):
+    member = current_member_record(request)
+    if not member:
+        return RedirectResponse("/signin", status_code=303)
+    db = SessionLocal()
+    try:
+        scores = _my_scores(db, member[0])
+    except Exception as exc:
+        print(f"Progress page could not reach the database: {db_error_summary(exc)}")
+        return HTMLResponse(pages.reminder_error_page(), status_code=503)
+    finally:
+        db.close()
+    return pages.scores_page(scores)
+
+
+@app.post("/scores/{score_id}/delete")
+def score_delete(score_id: int, request: Request):
+    member = current_member_record(request)
+    if not member:
+        return RedirectResponse("/signin", status_code=303)
+    db = SessionLocal()
+    try:
+        # Members can delete only their own scores.
+        db.query(SavedScore).filter(SavedScore.id == score_id, SavedScore.user_id == member[0]).delete()
+        db.commit()
+    except Exception as exc:
+        db.rollback()
+        print(f"Score delete could not reach the database: {db_error_summary(exc)}")
+    finally:
+        db.close()
+    return RedirectResponse("/scores", status_code=303)
+
+
+@app.post("/scores/delete-all")
+def score_delete_all(request: Request):
+    member = current_member_record(request)
+    if not member:
+        return RedirectResponse("/signin", status_code=303)
+    db = SessionLocal()
+    try:
+        db.query(SavedScore).filter(SavedScore.user_id == member[0]).delete()
+        db.commit()
+    except Exception as exc:
+        db.rollback()
+        print(f"Score delete could not reach the database: {db_error_summary(exc)}")
+    finally:
+        db.close()
+    return RedirectResponse("/scores", status_code=303)

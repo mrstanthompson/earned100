@@ -98,3 +98,7 @@ Each approved win has its own page at `/wins/{id}`. Signed-in members can cheer 
 ## Weekly check-in
 
 Signed-in members do a 5-minute check-in at `/checkin`: how spending went, whether they put anything toward savings or debt, how they feel about money, and one small step for next week, plus an optional private note. One check-in per week (Monday start); saving again that week updates it. The account page shows this week's step, a weeks-in-a-row streak and past weeks. Check-ins are private to the member, never shown on the wins wall, and members can delete them all from the check-in page. The encouragement after saving is supportive, never advice (`app/checkins.py`).
+
+## Saved score history
+
+Signed-in members see "Save this score" on their results. The save works the score out again on the server from the answers, so it can't be faked, and keeps only the total, level and points for each area (`saved_scores` table), never the answers. One saved score per day; saving again replaces it. `/scores` shows a progress line chart, the latest points by area with changes, and the list of saved scores, which members can delete one at a time or all at once. The account page shows the latest score and the change since the last one. Visitors who aren't signed in see an invitation to create an account once sign-in is on.

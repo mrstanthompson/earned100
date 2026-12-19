@@ -220,7 +220,30 @@ def _fmt(points):
     return f"{points:g}"
 
 
-def results_page(result, signup=False):
+def _save_score_box(save, answers):
+    """save is "member" (show the Save button), "guest" (show sign-in) or None."""
+    if save == "member" and answers:
+        hidden = "".join(f'<input type="hidden" name="{escape(k)}" value="{escape(v)}">'
+                         for k, v in answers.items())
+        return f"""
+<section class="promise">
+  <h2>Save this score to your account</h2>
+  <p>See your progress on any device. We save only your score, your level and the points for each area, never your answers.</p>
+  <form action="/scores/save" method="post">{hidden}<button class="btn" type="submit">Save this score</button></form>
+</section>
+"""
+    if save == "guest":
+        return """
+<section class="promise">
+  <h2>Keep your progress on every device</h2>
+  <p>Create a free account to save your scores and see how far you've come over time.</p>
+  <p><a class="btn" href="/signin">Sign in or create an account</a></p>
+</section>
+"""
+    return ""
+
+
+def results_page(result, signup=False, save=None, answers=None):
     score = result["score"]
     rows = "".join(
         f'<div class="cat-row"><div class="top"><span>{escape(c["name"])}</span>'
@@ -263,6 +286,8 @@ def results_page(result, signup=False):
   <button class="btn secondary" type="button" id="clear">Clear my saved scores</button></p>
 </section>
 
+{_save_score_box(save, answers)}
+
 {reminder_form() if signup else ''}
 
 <script>
@@ -303,7 +328,7 @@ def privacy_page():
   <p>Your financial information is personal, and Earned100 is built to need as little of it as possible.</p>
   <h2>The free assessment</h2>
   <ul>
-    <li>Your answers are sent to our server only to calculate your score, and they aren't saved there.</li>
+    <li>Your answers are sent to our server only to calculate your score, and they aren't saved there. If you choose to save your score to an account, we keep only the score and points, as explained below.</li>
     <li>We never ask for bank logins, account numbers or your Social Security number.</li>
     <li>Your score history is kept only in your own browser. You can clear it any time from the results page.</li>
     <li>Any information saved on our servers can be read only by Earned100's owner, never by other visitors.</li>
@@ -327,6 +352,11 @@ def privacy_page():
     <li>You don't need to share dollar amounts, and the form won't accept account numbers, email addresses or links.</li>
     <li>You can delete your posts any time from your account page, and your replies from the post they're on.</li>
     <li>Replies show the name you choose and are reviewed before they show. Cheers show only as a count, never who cheered.</li>
+  </ul>
+  <h2>Saved scores</h2>
+  <ul>
+    <li>If you're signed in and press Save on your results, we save your score, your level, the points for each area and the date. We never save your answers.</li>
+    <li>Saved scores are private to you. You can delete one or all of them any time from your progress page.</li>
   </ul>
   <h2>Weekly check-ins</h2>
   <ul>
@@ -656,7 +686,7 @@ def signin_unavailable_page():
     return layout("Earned100 accounts", body)
 
 
-def account_page(email, my_posts=None, owner=False, checkin=None):
+def account_page(email, my_posts=None, owner=False, checkin=None, scores=None):
     review = '<p><a class="btn secondary" href="/wins/review">Review waiting posts</a></p>' if owner else ""
     body = f"""
 <section>
@@ -665,8 +695,7 @@ def account_page(email, my_posts=None, owner=False, checkin=None):
 </section>
 {_checkin_card(checkin)}
 <section class="grid">
-  <div class="card"><h3>Your score</h3><p>Take the assessment any time to see where you stand today.</p>
-    <p><a class="btn" href="/assessment">Take the assessment</a></p></div>
+  {_score_tile(scores)}
   <div class="card"><h3>Calculators</h3><p>Plan an emergency fund or compare ways to pay off debt.</p>
     <p><a class="btn secondary" href="/calculators">Open calculators</a></p></div>
   <div class="card"><h3>Wins wall</h3><p>Share your progress and see how others are moving up.</p>
@@ -1064,3 +1093,79 @@ def checkin_done_page(checkin, lines):
 </section>
 """
     return layout("Thanks for checking in", body)
+
+
+
+# ---- Saved score history ---------------------------------------------------------
+
+from app import history as _history
+
+
+def _score_tile(scores):
+    if not scores:
+        return ('<div class="card"><h3>Your score</h3><p>Take the assessment, then save your score '
+                'to start your history.</p><p><a class="btn" href="/assessment">Take the assessment</a></p></div>')
+    latest = scores[0]
+    return f"""<div class="card"><h3>Your score</h3>
+    <p class="big">{int(latest["score"])}<span class="note" style="font-size:16px"> / 100 · {escape(latest["level"])}</span></p>
+    <p class="note">{escape(_history.change_text(scores))}</p>
+    <p><a class="btn" href="/scores">See my progress</a></p></div>"""
+
+
+def scores_page(scores):
+    chart = _history.chart_svg(scores)
+    chart_html = f'<div class="card">{chart}</div>' if chart else (
+        '<p class="note">Save one more score, about a month from now, and your progress line will appear here.</p>')
+    rows = "".join(
+        f"""<tr><td>{escape(_history._short(sc["saved_on"]))}, {escape(sc["saved_on"][:4])}</td>
+<td><strong>{int(sc["score"])}</strong></td><td>{escape(sc["level"])}</td>
+<td><form action="/scores/{int(sc["id"])}/delete" method="post" style="margin:0">
+<button type="submit" style="background:none;border:0;color:var(--blue);text-decoration:underline;cursor:pointer;font-size:15px;padding:0">Delete</button></form></td></tr>"""
+        for sc in scores)
+    table = (f'<table class="compare"><tr><th>Date</th><th>Score</th><th>Level</th><th></th></tr>{rows}</table>'
+             if rows else '<p>You haven\'t saved a score yet.</p>')
+    areas = ""
+    if scores:
+        parts = _history.parts_from_json(scores[0].get("parts", "{}"))
+        prev = _history.parts_from_json(scores[1].get("parts", "{}")) if len(scores) > 1 else {}
+        cells = []
+        for name in _history.AREA_NAMES:
+            if name not in parts:
+                continue
+            delta = ""
+            if name in prev and parts[name] != prev[name]:
+                d = parts[name] - prev[name]
+                delta = f' <span class="note">({"+" if d > 0 else ""}{_fmt(d)})</span>'
+            cells.append(f"<li>{escape(name)}: <strong>{_fmt(parts[name])}</strong>{delta}</li>")
+        areas = f"<h2>Your latest score by area</h2><ul>{''.join(cells)}</ul>"
+    body = f"""
+<section>
+  <h1>Your progress</h1>
+  <p class="lead">{escape(_history.change_text(scores))}</p>
+  {chart_html}
+</section>
+<section>{areas}</section>
+<section>
+  <h2>Saved scores</h2>
+  {table}
+  <p><a class="btn" href="/assessment">Take the assessment</a></p>
+  <form action="/scores/delete-all" method="post" style="margin-top:20px">
+    <p class="note">Want a clean slate?
+    <button type="submit" style="background:none;border:0;color:var(--blue);text-decoration:underline;cursor:pointer;font-size:15px;padding:0">Delete all my saved scores</button></p>
+  </form>
+</section>
+"""
+    return layout("Your Earned100 progress", body)
+
+
+def score_saved_page(score, level):
+    body = f"""
+<section class="center">
+  <h1>Your score is saved</h1>
+  <p class="big">{int(score)}</p>
+  <p><span class="level">{escape(level)}</span></p>
+  <p>Come back in about a month to save your next one and see how far you've come.</p>
+  <p><a class="btn" href="/scores">See my progress</a></p>
+</section>
+"""
+    return layout("Score saved", body)
