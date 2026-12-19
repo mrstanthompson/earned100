@@ -265,7 +265,7 @@ def privacy_page():
   <h2>Monthly reminders</h2>
   <ul>
     <li>If you ask for a monthly reminder, we save your email address and the date you signed up. Nothing else, not your score or your answers.</li>
-    <li>We use your email only to remind you to retake the assessment. We never sell or share it.</li>
+    <li>We use your email only to remind you to retake the assessment. We never sell it, and we share it only with Resend, the service that delivers the reminder emails.</li>
     <li>Every reminder has a link to stop them, and that removes you from the list.</li>
   </ul>
   <h2>Not advice</h2>
