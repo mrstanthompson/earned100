@@ -1,0 +1,56 @@
+"""Checks that pages with saved data need the owner's key.
+
+Run with:  python -m unittest discover tests
+"""
+
+import ast
+import pathlib
+import unittest
+
+from app.security import is_admin
+
+PUBLIC = {
+    ("get", "/"), ("get", "/privacy"), ("get", "/assessment"), ("post", "/results"),
+    ("get", "/assessment/questions"), ("get", "/healthscore/demo"),
+    ("get", "/templates"), ("get", "/momentum"),
+}
+
+
+def routes():
+    tree = ast.parse(pathlib.Path(__file__).resolve().parents[1].joinpath("main.py").read_text())
+    for node in tree.body:
+        if not isinstance(node, ast.FunctionDef):
+            continue
+        for dec in node.decorator_list:
+            if (isinstance(dec, ast.Call) and isinstance(dec.func, ast.Attribute)
+                    and isinstance(dec.func.value, ast.Name) and dec.func.value.id == "app"):
+                method = dec.func.attr
+                path = dec.args[0].value
+                guarded = any(
+                    k.arg == "dependencies" and isinstance(k.value, ast.Name) and k.value.id == "ADMIN_ONLY"
+                    for k in dec.keywords
+                )
+                yield method, path, guarded
+
+
+class SecurityTests(unittest.TestCase):
+
+    def test_key_must_be_set_and_match(self):
+        self.assertTrue(is_admin("secret-key", "secret-key"))
+        self.assertFalse(is_admin("wrong", "secret-key"))
+        self.assertFalse(is_admin("", "secret-key"))
+        self.assertFalse(is_admin("anything", ""))
+        self.assertFalse(is_admin("", ""))
+
+    def test_every_non_public_route_needs_the_key(self):
+        found = list(routes())
+        self.assertGreater(len(found), 20)
+        for method, path, guarded in found:
+            if (method, path) in PUBLIC:
+                self.assertFalse(guarded, f"{method.upper()} {path} should stay public")
+            else:
+                self.assertTrue(guarded, f"{method.upper()} {path} must need the owner's key")
+
+
+if __name__ == "__main__":
+    unittest.main()

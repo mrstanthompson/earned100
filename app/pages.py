@@ -258,6 +258,7 @@ def privacy_page():
     <li>Your answers are sent to our server only to calculate your score, and they aren't saved there.</li>
     <li>We never ask for bank logins, account numbers or your Social Security number.</li>
     <li>Your score history is kept only in your own browser. You can clear it any time from the results page.</li>
+    <li>Any information saved on our servers can be read only by Earned100's owner, never by other visitors.</li>
   </ul>
   <h2>Not advice</h2>
   <p>Earned100 is an educational tool. Your score and suggested steps are general guidance, not financial, tax or legal advice.</p>
