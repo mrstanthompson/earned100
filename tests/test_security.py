@@ -28,6 +28,8 @@ PUBLIC = {
     ("post", "/wins/replies/{reply_id}/approve"), ("post", "/wins/replies/{reply_id}/decline"),
     # Community safety: the rules page is public; reporting needs a member.
     ("get", "/community-rules"), ("post", "/wins/{post_id}/report"), ("post", "/wins/replies/{reply_id}/report"),
+    # Weekly check-in: private to the signed-in member.
+    ("get", "/checkin"), ("post", "/checkin"), ("post", "/checkin/delete"),
 }
 
 

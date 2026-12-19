@@ -94,3 +94,7 @@ Each approved win has its own page at `/wins/{id}`. Signed-in members can cheer 
 - Posts, replies and names refuse email addresses, phone and long numbers, links and website names, @handles, social and messaging app names, "contact me" phrases, street addresses, zip codes, school names, ages, birthdays and full names (`app/wins.py`). Display names are one word of letters.
 - Any member can press Report on a post or reply. It's hidden at once and goes back to `/wins/review`.
 - `/community-rules` explains the rules, and the Privacy page covers members under 18.
+
+## Weekly check-in
+
+Signed-in members do a 5-minute check-in at `/checkin`: how spending went, whether they put anything toward savings or debt, how they feel about money, and one small step for next week, plus an optional private note. One check-in per week (Monday start); saving again that week updates it. The account page shows this week's step, a weeks-in-a-row streak and past weeks. Check-ins are private to the member, never shown on the wins wall, and members can delete them all from the check-in page. The encouragement after saving is supportive, never advice (`app/checkins.py`).
