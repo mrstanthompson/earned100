@@ -1,3 +1,4 @@
+import os
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from fastapi import FastAPI
@@ -25,6 +26,27 @@ app = FastAPI(
     title="Earned100 API",
     version="0.1"
 )
+
+
+def create_missing_tables():
+    """Create any missing tables when a database is configured.
+
+    Runs once at startup. It never changes or deletes existing tables, and
+    if the database can't be reached the site still starts; only the
+    database pages fail.
+    """
+    if not os.environ.get("DATABASE_URL"):
+        return
+    try:
+        from app.models.user import Base
+        from app.database.database import engine
+        Base.metadata.create_all(engine)
+        print("Database tables are ready.")
+    except Exception as exc:  # keep the site up even if the database isn't
+        print(f"Could not create database tables: {exc}")
+
+
+create_missing_tables()
 
 users = []
 

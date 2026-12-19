@@ -13,7 +13,8 @@ DATABASE_URL = os.environ.get(
     "postgresql+psycopg2://earned100@localhost/earned100",
 )
 
-engine = create_engine(DATABASE_URL)
+# A short connect timeout so a missing database can't stall the site.
+engine = create_engine(DATABASE_URL, connect_args={"connect_timeout": 10})
 
 SessionLocal = sessionmaker(
     autocommit=False,
