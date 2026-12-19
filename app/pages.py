@@ -98,7 +98,7 @@ def layout(title, body, description=DEFAULT_DESCRIPTION):
 <body>
 <header class="site"><div class="wrap">
   <a class="brand" href="/">Earned<span>100</span>&trade;</a>
-  <nav><a href="/assessment">Assessment</a><a href="/calculators">Calculators</a><a href="/privacy">Privacy</a><a href="/account">Account</a></nav>
+  <nav><a href="/assessment">Assessment</a><a href="/calculators">Calculators</a><a href="/wins">Wins</a><a href="/privacy">Privacy</a><a href="/account">Account</a></nav>
 </div></header>
 <main class="wrap">
 {body}
@@ -298,6 +298,12 @@ def privacy_page():
     <li>Sign-in links work once and expire after 15 minutes. We keep only a scrambled fingerprint of each link and of your sign-in cookie, never the link itself.</li>
     <li>Your sign-in cookie lasts 30 days, or until you sign out. Its only job is keeping you signed in.</li>
     <li>Sign-in emails are delivered by Resend. To delete your account, write to us at the address below.</li>
+  </ul>
+  <h2>Wins wall</h2>
+  <ul>
+    <li>Posts you share go to the public wins wall after we review them. They show the name you choose, your level if you pick one, and the date. Never your email address.</li>
+    <li>You don't need to share dollar amounts, and the form won't accept account numbers, email addresses or links.</li>
+    <li>You can delete your posts any time from your account page.</li>
   </ul>
   <h2>Not advice</h2>
   <p>Earned100 is an educational tool. Your score and suggested steps are general guidance, not financial, tax or legal advice.</p>
@@ -613,7 +619,8 @@ def signin_unavailable_page():
     return layout("Earned100 accounts", body)
 
 
-def account_page(email):
+def account_page(email, my_posts=None, owner=False):
+    review = '<p><a class="btn secondary" href="/wins/review">Review waiting posts</a></p>' if owner else ""
     body = f"""
 <section>
   <h1>Your account</h1>
@@ -624,7 +631,13 @@ def account_page(email):
     <p><a class="btn" href="/assessment">Take the assessment</a></p></div>
   <div class="card"><h3>Calculators</h3><p>Plan an emergency fund or compare ways to pay off debt.</p>
     <p><a class="btn secondary" href="/calculators">Open calculators</a></p></div>
-  <div class="card"><h3>Community</h3><p>Coming soon: share your wins and cheer on others working toward the next level.</p></div>
+  <div class="card"><h3>Wins wall</h3><p>Share your progress and see how others are moving up.</p>
+    <p><a class="btn" href="/wins/new">Share a win</a></p></div>
+</section>
+<section>
+  <h2>Your posts</h2>
+  {_my_posts(my_posts or [])}
+  {review}
 </section>
 <section>
   <form action="/signout" method="post"><button class="btn secondary" type="submit">Sign out</button></form>
@@ -642,3 +655,120 @@ def signed_out_page():
 </section>
 """
     return layout("Signed out", body)
+
+
+# ---- Wins wall ---------------------------------------------------------------
+
+from datetime import datetime, timezone
+
+from app import wins as _wins
+
+
+def _date(ts):
+    return datetime.fromtimestamp(ts, timezone.utc).strftime("%b %d, %Y").replace(" 0", " ")
+
+
+def _win_card(post, actions=""):
+    kind = _wins.POST_TYPES.get(post["post_type"], ("Win", ""))[0]
+    level = f' · {escape(post["level"])}' if post.get("level") else ""
+    body = "<br>".join(escape(line) for line in post["body"].split("\n"))
+    return f"""
+<article class="card" style="margin-bottom:16px">
+  <p class="note" style="margin:0 0 6px">{escape(kind)} · {escape(post["display_name"])}{level} · {_date(post["created_at"])}</p>
+  <h3>{escape(post["title"])}</h3>
+  <p>{body}</p>
+  {actions}
+</article>
+"""
+
+
+def wins_page(posts, signed_in=False):
+    share = ('<a class="btn" href="/wins/new">Share a win</a>' if signed_in
+             else '<a class="btn" href="/signin">Sign in to share a win</a>')
+    cards = "".join(_win_card(p) for p in posts) or (
+        '<div class="card"><p>No wins posted yet. Yours could be the first.</p></div>')
+    body = f"""
+<section>
+  <h1>Wins wall</h1>
+  <p class="lead">Real people, real progress. Every step counts, and everyone here is rooting for you.</p>
+  <p>{share}</p>
+</section>
+<section>{cards}</section>
+<p class="note">Posts are members' own stories, not financial advice. We review every post before it shows.</p>
+"""
+    return layout("Earned100 wins wall", body,
+                  "Real progress from Earned100 members: small wins, milestones and lessons learned.")
+
+
+def win_form_page(error=None, values=None):
+    v = values or {}
+    err = f'<p class="error">{escape(error)}</p>' if error else ""
+    box = 'style="width:100%;padding:12px;border:1px solid var(--line);border-radius:10px;font-size:16px"'
+    types = "".join(
+        f'<label class="opt"><input type="radio" name="post_type" value="{key}" required'
+        f'{" checked" if v.get("post_type") == key else ""}><strong>{escape(label)}</strong>'
+        f' <span class="note">{escape(hint)}</span></label>'
+        for key, (label, hint) in _wins.POST_TYPES.items())
+    levels = '<option value="">Don\'t show my level</option>' + "".join(
+        f'<option{" selected" if v.get("level") == name else ""}>{escape(name)}</option>'
+        for name in _wins.level_names())
+    body = f"""
+<section style="max-width:680px">
+  <h1>Share a win</h1>
+  <p>Big or small, every step forward is worth celebrating. Share what you did and how it felt.
+  You don't need dollar amounts. Your level says how far you've come.</p>
+  {err}
+  <form action="/wins" method="post">
+    <fieldset><legend>What kind of post?</legend>{types}</fieldset>
+    <p><label>Title<br><input name="title" required maxlength="{_wins.MAX_TITLE}" value="{escape(v.get("title", ""))}" {box}></label></p>
+    <p><label>Your story<br><textarea name="body" required maxlength="{_wins.MAX_BODY}" rows="7" {box}>{escape(v.get("body", ""))}</textarea></label></p>
+    <p><label>Name to show (a first name or nickname)<br><input name="display_name" required maxlength="{_wins.MAX_NAME}" value="{escape(v.get("display_name", ""))}" {box}></label></p>
+    <p><label>Your level (optional)<br><select name="level" {box}>{levels}</select></label></p>
+    <p class="note">Please leave out account numbers, emails, links and anything you'd rather keep private.
+    We review each post before it shows, and you can delete it any time from your account page.</p>
+    <button class="btn" type="submit">Send for review</button>
+  </form>
+</section>
+"""
+    return layout("Share a win", body)
+
+
+def win_sent_page():
+    body = """
+<section class="center">
+  <h1>Thanks for sharing</h1>
+  <p>Your post will show on the wins wall once it's reviewed. You can see where it stands on your account page.</p>
+  <p><a class="btn" href="/account">Go to my account</a></p>
+</section>
+"""
+    return layout("Thanks for sharing", body)
+
+
+def win_review_page(posts):
+    def actions(p):
+        return f"""
+  <form action="/wins/{int(p["id"])}/approve" method="post" style="display:inline"><button class="btn" type="submit">Approve</button></form>
+  <form action="/wins/{int(p["id"])}/decline" method="post" style="display:inline;margin-left:8px"><button class="btn secondary" type="submit">Decline</button></form>
+"""
+    cards = "".join(_win_card(p, actions(p)) for p in posts) or (
+        '<div class="card"><p>Nothing waiting for review.</p></div>')
+    body = f"""
+<section>
+  <h1>Posts waiting for review</h1>
+  <p>Approve a post to show it on the wins wall, or decline it to keep it off.</p>
+</section>
+<section>{cards}</section>
+"""
+    return layout("Review wins", body)
+
+
+def _my_posts(posts):
+    if not posts:
+        return '<p>You haven\'t shared a win yet. <a href="/wins/new">Share your first one</a>.</p>'
+    status_text = {"pending": "Waiting for review", "approved": "On the wins wall", "declined": "Not shown"}
+    rows = "".join(
+        f'<li><strong>{escape(p["title"])}</strong> · {escape(status_text.get(p["status"], p["status"]))}'
+        f'<form action="/wins/{int(p["id"])}/delete" method="post" style="display:inline;margin-left:10px">'
+        f'<button type="submit" class="btn secondary" style="padding:4px 12px;font-size:14px">Delete</button></form></li>'
+        for p in posts)
+    return f"<ul>{rows}</ul>"

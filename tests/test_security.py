@@ -19,6 +19,9 @@ PUBLIC = {
     # Member pages: /account checks the member's own sign-in instead of the owner's key.
     ("get", "/signin"), ("post", "/signin"), ("get", "/signin/verify"), ("post", "/signin/verify"),
     ("get", "/account"), ("post", "/signout"),
+    # Wins wall: the wall is public; posting needs a member; review needs the owner's sign-in.
+    ("get", "/wins"), ("get", "/wins/new"), ("post", "/wins"), ("post", "/wins/{post_id}/delete"),
+    ("get", "/wins/review"), ("post", "/wins/{post_id}/approve"), ("post", "/wins/{post_id}/decline"),
 }
 
 

@@ -20,10 +20,12 @@ from fastapi.responses import RedirectResponse
 from app import auth
 from app.models.user import User
 from app.models.auth_tables import LoginLink, MemberSession
+from app.models.win_post import WinPost
+from app import wins
 from fastapi.responses import PlainTextResponse
 from fastapi import Request
 from app import mailer
-from fastapi import Depends
+from fastapi import Depends, HTTPException
 
 # Pages that read or change saved data need the owner's key (see app/security.py).
 ADMIN_ONLY = [Depends(require_admin_dependency())]
@@ -1238,6 +1240,12 @@ def signin_enabled():
 
 def current_member(request: Request):
     """The signed-in member's email, or None."""
+    member = current_member_record(request)
+    return member[1] if member else None
+
+
+def current_member_record(request: Request):
+    """The signed-in member as (user id, email), or None."""
     cookie = request.cookies.get(auth.COOKIE_NAME, "")
     if not cookie or not os.environ.get("DATABASE_URL") or not create_missing_tables():
         return None
@@ -1247,7 +1255,7 @@ def current_member(request: Request):
         if not sess or sess.expires_at <= auth.now():
             return None
         user = db.query(User).filter(User.id == sess.user_id).first()
-        return user.email if user else None
+        return (user.id, user.email) if user else None
     except Exception as exc:
         print(f"Session check could not reach the database: {db_error_summary(exc)}")
         return None
@@ -1367,10 +1375,20 @@ def signin_verify(token: str = Form("")):
 
 @app.get("/account", response_class=HTMLResponse)
 def account(request: Request):
-    email = current_member(request)
-    if not email:
+    member = current_member_record(request)
+    if not member:
         return RedirectResponse("/signin", status_code=303)
-    return pages.account_page(email)
+    user_id, email = member
+    db = SessionLocal()
+    try:
+        mine = [_post_dict(p) for p in db.query(WinPost).filter(WinPost.user_id == user_id)
+                .order_by(WinPost.id.desc()).all()]
+    except Exception as exc:
+        print(f"Account page could not reach the database: {db_error_summary(exc)}")
+        mine = []
+    finally:
+        db.close()
+    return pages.account_page(email, mine, is_site_owner(email))
 
 
 @app.post("/signout", response_class=HTMLResponse)
@@ -1389,3 +1407,138 @@ def signout(request: Request):
     response = HTMLResponse(pages.signed_out_page())
     response.delete_cookie(auth.COOKIE_NAME, path="/")
     return response
+
+
+# ---- Wins wall -------------------------------------------------------------
+# Members share wins; posts show only after the site owner approves them.
+# The owner is whoever signs in with an address listed in OWNER_EMAIL.
+
+def is_site_owner(email):
+    return wins.is_owner(email, os.environ.get("OWNER_EMAIL", ""))
+
+
+def _post_dict(p):
+    return {"id": p.id, "post_type": p.post_type, "title": p.title, "body": p.body,
+            "display_name": p.display_name, "level": p.level or "",
+            "status": p.status, "created_at": p.created_at}
+
+
+@app.get("/wins", response_class=HTMLResponse)
+def wins_wall(request: Request):
+    posts = []
+    if os.environ.get("DATABASE_URL") and create_missing_tables():
+        db = SessionLocal()
+        try:
+            posts = [_post_dict(p) for p in db.query(WinPost).filter(WinPost.status == wins.APPROVED)
+                     .order_by(WinPost.id.desc()).limit(50).all()]
+        except Exception as exc:
+            print(f"Wins wall could not reach the database: {db_error_summary(exc)}")
+        finally:
+            db.close()
+    return pages.wins_page(posts, signed_in=current_member(request) is not None)
+
+
+@app.get("/wins/new", response_class=HTMLResponse)
+def win_form(request: Request):
+    if not current_member(request):
+        return RedirectResponse("/signin", status_code=303)
+    return pages.win_form_page()
+
+
+@app.post("/wins", response_class=HTMLResponse)
+def win_submit(
+    request: Request,
+    post_type: str = Form(""),
+    title: str = Form(""),
+    body: str = Form(""),
+    display_name: str = Form(""),
+    level: str = Form(""),
+):
+    member = current_member_record(request)
+    if not member:
+        return RedirectResponse("/signin", status_code=303)
+    values = {"post_type": post_type, "title": title, "body": body,
+              "display_name": display_name, "level": level}
+    post, error = wins.clean_post(post_type, title, body, display_name, level)
+    if error:
+        return HTMLResponse(pages.win_form_page(error, values), status_code=400)
+
+    db = SessionLocal()
+    try:
+        at = auth.now()
+        recent = [p.created_at for p in db.query(WinPost).filter(WinPost.user_id == member[0]).all()]
+        if wins.too_many_today(recent, at):
+            return HTMLResponse(pages.win_form_page(
+                "You've shared 3 posts today. Please come back tomorrow to share more.", values), status_code=429)
+        db.add(WinPost(user_id=member[0], status=wins.PENDING, created_at=at, **post))
+        db.commit()
+    except Exception as exc:
+        db.rollback()
+        print(f"Win post could not reach the database: {db_error_summary(exc)}")
+        return HTMLResponse(pages.reminder_error_page(), status_code=503)
+    finally:
+        db.close()
+    return pages.win_sent_page()
+
+
+@app.post("/wins/{post_id}/delete")
+def win_delete(post_id: int, request: Request):
+    member = current_member_record(request)
+    if not member:
+        return RedirectResponse("/signin", status_code=303)
+    db = SessionLocal()
+    try:
+        # Members can delete only their own posts.
+        db.query(WinPost).filter(WinPost.id == post_id, WinPost.user_id == member[0]).delete()
+        db.commit()
+    except Exception as exc:
+        db.rollback()
+        print(f"Win delete could not reach the database: {db_error_summary(exc)}")
+        return HTMLResponse(pages.reminder_error_page(), status_code=503)
+    finally:
+        db.close()
+    return RedirectResponse("/account", status_code=303)
+
+
+def _owner_or_404(request):
+    if not is_site_owner(current_member(request)):
+        raise HTTPException(status_code=404)
+
+
+@app.get("/wins/review", response_class=HTMLResponse)
+def win_review(request: Request):
+    _owner_or_404(request)
+    db = SessionLocal()
+    try:
+        posts = [_post_dict(p) for p in db.query(WinPost).filter(WinPost.status == wins.PENDING)
+                 .order_by(WinPost.id).all()]
+    finally:
+        db.close()
+    return pages.win_review_page(posts)
+
+
+def _set_status(request, post_id, status):
+    _owner_or_404(request)
+    db = SessionLocal()
+    try:
+        post = db.query(WinPost).filter(WinPost.id == post_id).first()
+        if post:
+            post.status = status
+            db.commit()
+    except Exception as exc:
+        db.rollback()
+        print(f"Win review could not reach the database: {db_error_summary(exc)}")
+        return HTMLResponse(pages.reminder_error_page(), status_code=503)
+    finally:
+        db.close()
+    return RedirectResponse("/wins/review", status_code=303)
+
+
+@app.post("/wins/{post_id}/approve")
+def win_approve(post_id: int, request: Request):
+    return _set_status(request, post_id, wins.APPROVED)
+
+
+@app.post("/wins/{post_id}/decline")
+def win_decline(post_id: int, request: Request):
+    return _set_status(request, post_id, wins.DECLINED)
