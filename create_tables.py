@@ -1,9 +1,9 @@
 from sqlalchemy import create_engine, Column, Integer, String
+
+from app.database.database import DATABASE_URL
 from sqlalchemy.orm import declarative_base
 
-engine = create_engine(
-    "postgresql+psycopg2://earned100:Earned100Dev123@localhost/earned100"
-)
+engine = create_engine(DATABASE_URL)
 
 Base = declarative_base()
 
