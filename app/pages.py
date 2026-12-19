@@ -8,6 +8,8 @@ from html import escape
 
 from app.scoring import CATEGORIES, LEVELS
 
+CONTACT_EMAIL = "hello@earned100.com"
+
 DISCLAIMER = (
     "Earned100 is an educational tool, not financial, tax or legal advice. "
     "For advice about your situation, talk with a qualified professional."
@@ -89,7 +91,7 @@ def layout(title, body):
 </main>
 <footer class="site"><div class="wrap">
   <p>{escape(DISCLAIMER)}</p>
-  <p>A Thompson2 Company &middot; <a href="/privacy">Privacy</a></p>
+  <p>A Thompson2 Company &middot; <a href="/privacy">Privacy</a> &middot; Contact: <a href="mailto:{CONTACT_EMAIL}">{CONTACT_EMAIL}</a></p>
 </div></footer>
 </body>
 </html>"""
@@ -251,7 +253,7 @@ def results_page(result, signup=False):
 
 
 def privacy_page():
-    body = """
+    body = f"""
 <section>
   <h1>Privacy</h1>
   <p>Your financial information is personal, and Earned100 is built to need as little of it as possible.</p>
@@ -271,7 +273,7 @@ def privacy_page():
   <h2>Not advice</h2>
   <p>Earned100 is an educational tool. Your score and suggested steps are general guidance, not financial, tax or legal advice.</p>
   <h2>Questions</h2>
-  <p>If you have a question about privacy, contact Thompson2.</p>
+  <p>If you have a question about privacy, or want us to remove your email from the reminder list, write to <a href="mailto:{CONTACT_EMAIL}">{CONTACT_EMAIL}</a>.</p>
 </section>
 """
     return layout("Earned100 Privacy", body)

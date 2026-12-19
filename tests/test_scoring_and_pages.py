@@ -99,3 +99,14 @@ class PageTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ContactTests(unittest.TestCase):
+
+    def test_contact_email_on_every_page_and_privacy(self):
+        from app.pages import CONTACT_EMAIL
+        self.assertEqual(CONTACT_EMAIL, "hello@earned100.com")
+        for html in (home_page(), assessment_page(), privacy_page()):
+            self.assertIn('href="mailto:hello@earned100.com"', html)
+        self.assertIn("write to <a href=\"mailto:hello@earned100.com\"", privacy_page())
+        self.assertNotIn("{CONTACT_EMAIL}", privacy_page())
