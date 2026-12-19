@@ -1,0 +1,31 @@
+# Sends the monthly Earned100 reminder emails on the 1st of each month
+# at 16:00 UTC (8 AM Pacific). It calls the site's owner-only send page,
+# which needs the ADMIN_API_KEY repository secret to match the
+# ADMIN_API_KEY setting on the Azure web app. Until that secret exists,
+# this workflow does nothing.
+
+name: Monthly reminder emails
+
+on:
+  schedule:
+    - cron: "0 16 1 * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Send this month's reminders
+        env:
+          ADMIN_API_KEY: ${{ secrets.ADMIN_API_KEY }}
+        run: |
+          if [ -z "$ADMIN_API_KEY" ]; then
+            echo "ADMIN_API_KEY secret is not set; nothing sent."
+            exit 0
+          fi
+          curl --fail-with-body -sS -X POST \
+            -H "X-Admin-Key: $ADMIN_API_KEY" \
+            "https://earned100.com/reminders/send?confirm=yes"

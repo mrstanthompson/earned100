@@ -17,6 +17,8 @@ from app.security import require_admin_dependency
 from app import reminders
 from app.models.subscriber import Subscriber
 from fastapi.responses import PlainTextResponse
+from fastapi import Request
+from app import mailer
 from fastapi import Depends
 
 # Pages that read or change saved data need the owner's key (see app/security.py).
@@ -1082,7 +1084,10 @@ def reminder_stop_confirm(token: str = ""):
 
 
 @app.post("/reminders/stop", response_class=HTMLResponse)
-def reminder_stop(token: str = Form("")):
+def reminder_stop(request: Request, token: str = Form("")):
+    # Email apps' one-click "Unsubscribe" button posts to the link itself,
+    # so the token can also arrive in the address.
+    token = token or request.query_params.get("token", "")
     if not reminders.signups_enabled() or not token:
         return pages.unsubscribed_page(False)
 
@@ -1124,3 +1129,32 @@ def reminder_list():
         db.close()
 
     return "\n".join(lines) + "\n"
+
+
+@app.post("/reminders/send", dependencies=ADMIN_ONLY)
+def reminder_send(confirm: str = ""):
+    """Email this month's reminder to everyone on the list (owner's key).
+
+    Without ?confirm=yes it only reports how many would be sent.
+    """
+    if not reminders.signups_enabled() or not create_missing_tables():
+        return {"error": "database not set up"}
+
+    db = SessionLocal()
+    try:
+        subs = [(s.email, s.unsubscribe_token) for s in db.query(Subscriber).order_by(Subscriber.id).all()]
+    except Exception as exc:
+        print(f"Reminder send could not reach the database: {db_error_summary(exc)}")
+        return {"error": "database unavailable"}
+    finally:
+        db.close()
+
+    if confirm != "yes":
+        return {"would_send": min(len(subs), mailer.MAX_PER_RUN), "on_list": len(subs)}
+
+    if not os.environ.get("RESEND_API_KEY"):
+        return {"error": "RESEND_API_KEY is not set"}
+
+    result = mailer.send_all(subs)
+    print(f"Monthly reminders: {result}")
+    return result

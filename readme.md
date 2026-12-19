@@ -47,3 +47,13 @@ Only the email address, signup date and a private unsubscribe token are saved
 (owner's key required) returns a CSV with each person's stop link to use in
 the reminder email. Sending the emails needs an email service, which isn't
 set up yet.
+
+## Sending the monthly reminders
+
+`app/mailer.py` emails each person on the list through Resend. It needs
+`RESEND_API_KEY` (and optionally `REMINDER_FROM`) set on the web app, and
+the sending domain verified in Resend. `POST /reminders/send` (owner's key)
+reports how many would be sent; add `?confirm=yes` to send. The workflow
+`.github/workflows/monthly_reminders.yml` calls it on the 1st of each month
+once the `ADMIN_API_KEY` repository secret is set. Each run sends at most 95
+emails to stay under Resend's free-plan daily limit.
