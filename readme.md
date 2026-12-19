@@ -82,3 +82,7 @@ Signed-in members share wins at `/wins/new` using four templates (small win, pro
 - Each post shows the name the member picks, their level if they choose one, and the date. Never their email.
 - The form refuses long numbers (account, card or phone numbers), email addresses and links. Members can post 3 times a day and delete their own posts from `/account`.
 - The owner reviews posts at `/wins/review` after signing in. Set `OWNER_EMAIL` in the app settings to the owner's email (several addresses can be separated by commas). Without it, nobody can open the review page.
+
+### Cheers and replies
+
+Each approved win has its own page at `/wins/{id}`. Signed-in members can cheer a post (one cheer each; a second tap takes it back) and write an encouraging reply. Cheers show only as a count. Replies wait for the owner's approval at `/wins/review`, use the same private-details checks as posts, are limited to 10 per member a day, and members can delete their own. Deleting a post removes its cheers and replies.

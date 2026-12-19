@@ -79,3 +79,34 @@ def is_owner(email, owner_setting):
         return False
     owners = {a.strip().lower() for a in owner_setting.split(",") if a.strip()}
     return email.strip().lower() in owners
+
+
+# ---- Cheers and replies ------------------------------------------------------
+
+MAX_REPLY = 500
+MAX_REPLIES_PER_DAY = 10
+
+REPLY_IDEAS = [
+    "Cheer them on: what about this win stands out to you?",
+    "Share what helped you with something similar.",
+    "Ask what helped them most, so others can learn too.",
+]
+
+
+def clean_reply(body, display_name):
+    """Return (reply, error) for a reply to a win."""
+    body = (body or "").strip().replace("\r\n", "\n")
+    display_name = " ".join((display_name or "").split())
+    if not body or not display_name:
+        return None, "Please write your reply and the name to show."
+    if len(body) > MAX_REPLY or len(display_name) > MAX_NAME:
+        return None, f"Please keep your reply under {MAX_REPLY} characters."
+    for text in (body, display_name):
+        problem = private_info_problem(text)
+        if problem:
+            return None, problem
+    return {"body": body, "display_name": display_name}, None
+
+
+def too_many_replies_today(created_times, now):
+    return sum(1 for t in created_times if t >= now - 86400) >= MAX_REPLIES_PER_DAY
