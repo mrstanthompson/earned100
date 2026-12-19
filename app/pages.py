@@ -339,3 +339,14 @@ def stop_confirm_page(token):
 </section>
 """
     return layout("Earned100 monthly reminders", body)
+
+
+def reminder_error_page():
+    body = """
+<section class="center">
+  <h1>Something went wrong on our side</h1>
+  <p>We couldn't save that just now. Please try again in a few minutes.</p>
+  <p><a class="btn" href="/">Back to Earned100</a></p>
+</section>
+"""
+    return layout("Earned100 monthly reminders", body)

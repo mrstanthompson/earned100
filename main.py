@@ -1004,6 +1004,14 @@ def results(
     return pages.results_page(result, signup=reminders.signups_enabled())
 
 
+def db_error_summary(exc):
+    """First line of the driver's message only, so logs never hold
+    visitors' email addresses or the database password."""
+    original = getattr(exc, "orig", None) or exc
+    first_line = str(original).strip().splitlines()[0] if str(original).strip() else ""
+    return f"{type(original).__name__}: {first_line}"
+
+
 # ---- Monthly reminder signups ------------------------------------------
 # Only the email address, signup date and an unsubscribe token are saved.
 
@@ -1043,6 +1051,10 @@ def reminder_signup(
                 unsubscribe_token=reminders.new_token(),
             ))
             db.commit()
+    except Exception as exc:
+        db.rollback()
+        print(f"Reminder signup could not reach the database: {db_error_summary(exc)}")
+        return HTMLResponse(pages.reminder_error_page(), status_code=503)
     finally:
         db.close()
 
@@ -1069,6 +1081,10 @@ def reminder_stop(token: str = Form("")):
         if found:
             db.delete(sub)
             db.commit()
+    except Exception as exc:
+        db.rollback()
+        print(f"Reminder stop could not reach the database: {db_error_summary(exc)}")
+        return HTMLResponse(pages.reminder_error_page(), status_code=503)
     finally:
         db.close()
 
