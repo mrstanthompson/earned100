@@ -98,7 +98,7 @@ def layout(title, body, description=DEFAULT_DESCRIPTION):
 <body>
 <header class="site"><div class="wrap">
   <a class="brand" href="/">Earned<span>100</span>&trade;</a>
-  <nav><a href="/assessment">Assessment</a><a href="/calculators">Calculators</a><a href="/privacy">Privacy</a></nav>
+  <nav><a href="/assessment">Assessment</a><a href="/calculators">Calculators</a><a href="/privacy">Privacy</a><a href="/account">Account</a></nav>
 </div></header>
 <main class="wrap">
 {body}
@@ -291,6 +291,13 @@ def privacy_page():
     <li>If you ask for a monthly reminder, we save your email address and the date you signed up. Nothing else, not your score or your answers.</li>
     <li>We use your email only to remind you to retake the assessment. We never sell it, and we share it only with Resend, the service that delivers the reminder emails.</li>
     <li>Every reminder has a link to stop them, and that removes you from the list.</li>
+  </ul>
+  <h2>Accounts</h2>
+  <ul>
+    <li>If you create an account, we save your email address. You sign in with a one-time email link, so there's no password for anyone to steal.</li>
+    <li>Sign-in links work once and expire after 15 minutes. We keep only a scrambled fingerprint of each link and of your sign-in cookie, never the link itself.</li>
+    <li>Your sign-in cookie lasts 30 days, or until you sign out. Its only job is keeping you signed in.</li>
+    <li>Sign-in emails are delivered by Resend. To delete your account, write to us at the address below.</li>
   </ul>
   <h2>Not advice</h2>
   <p>Earned100 is an educational tool. Your score and suggested steps are general guidance, not financial, tax or legal advice.</p>
@@ -532,3 +539,106 @@ def debt_payoff_page(values=None, result=None, error=None):
 </section>"""
     return layout("Debt payoff planner: avalanche vs snowball | Earned100", form + out + CALC_CTA,
                   "Compare the debt avalanche and snowball methods. See your debt-free date and total interest. Free and private.")
+
+
+# ---- Member accounts (email sign-in, no passwords) -------------------------
+
+def _email_box(email=""):
+    return (f'<input type="email" name="email" required maxlength="254" value="{escape(email)}" '
+            'style="width:100%;max-width:420px;padding:12px;border:1px solid var(--line);border-radius:10px;font-size:16px">')
+
+
+def signin_page(error=None, email=""):
+    err = f'<p class="error">{escape(error)}</p>' if error else ""
+    body = f"""
+<section class="card" style="max-width:560px;margin:40px auto">
+  <h1>Sign in to Earned100</h1>
+  <p>Enter your email and we'll send you a sign-in link. No password to remember.</p>
+  {err}
+  <form action="/signin" method="post">
+    <p><label>Email address<br>{_email_box(email)}</label></p>
+    <button class="btn" type="submit">Email me a sign-in link</button>
+  </form>
+  <p class="note">New here? The same link creates your free account. We save only your email address. <a href="/privacy">Privacy</a></p>
+</section>
+"""
+    return layout("Sign in to Earned100", body)
+
+
+def signin_sent_page():
+    body = """
+<section class="center">
+  <h1>Check your email</h1>
+  <p>If that address can sign in, a link is on its way. It works once and expires in 15 minutes.</p>
+  <p class="note">Nothing there after a few minutes? Check your spam folder, or ask for a new link.</p>
+  <p><a class="btn secondary" href="/signin">Ask for a new link</a></p>
+</section>
+"""
+    return layout("Check your email", body)
+
+
+def signin_confirm_page(token):
+    body = f"""
+<section class="center">
+  <h1>Finish signing in</h1>
+  <p>Press the button to sign in to Earned100 on this device.</p>
+  <form action="/signin/verify" method="post">
+    <input type="hidden" name="token" value="{escape(token)}">
+    <button class="btn" type="submit">Sign me in</button>
+  </form>
+</section>
+"""
+    return layout("Finish signing in", body)
+
+
+def signin_expired_page():
+    body = """
+<section class="center">
+  <h1>That link has expired</h1>
+  <p>Sign-in links work once and only for 15 minutes. Ask for a new one and use it right away.</p>
+  <p><a class="btn" href="/signin">Get a new link</a></p>
+</section>
+"""
+    return layout("Sign-in link expired", body)
+
+
+def signin_unavailable_page():
+    body = """
+<section class="center">
+  <h1>Accounts are coming soon</h1>
+  <p>Sign-in isn't switched on yet. Meanwhile the free assessment and calculators work without an account.</p>
+  <p><a class="btn" href="/assessment">Get my free Earned100 Score</a></p>
+</section>
+"""
+    return layout("Earned100 accounts", body)
+
+
+def account_page(email):
+    body = f"""
+<section>
+  <h1>Your account</h1>
+  <p>You're signed in as <strong>{escape(email)}</strong>.</p>
+</section>
+<section class="grid">
+  <div class="card"><h3>Your score</h3><p>Take the assessment any time to see where you stand today.</p>
+    <p><a class="btn" href="/assessment">Take the assessment</a></p></div>
+  <div class="card"><h3>Calculators</h3><p>Plan an emergency fund or compare ways to pay off debt.</p>
+    <p><a class="btn secondary" href="/calculators">Open calculators</a></p></div>
+  <div class="card"><h3>Community</h3><p>Coming soon: share your wins and cheer on others working toward the next level.</p></div>
+</section>
+<section>
+  <form action="/signout" method="post"><button class="btn secondary" type="submit">Sign out</button></form>
+  <p class="note">To delete your account, write to <a href="mailto:{CONTACT_EMAIL}">{CONTACT_EMAIL}</a>.</p>
+</section>
+"""
+    return layout("Your Earned100 account", body)
+
+
+def signed_out_page():
+    body = """
+<section class="center">
+  <h1>You're signed out</h1>
+  <p><a class="btn" href="/">Back to Earned100</a></p>
+</section>
+"""
+    return layout("Signed out", body)

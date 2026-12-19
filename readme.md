@@ -64,3 +64,13 @@ emails to stay under Resend's free-plan daily limit.
 are public tools that bring in visitors and lead them to the assessment. The
 math lives in `app/calculators.py` and the pages in `app/pages.py`. Nothing
 entered is stored or logged.
+
+## Member accounts (email sign-in)
+
+Members sign in with a one-time link emailed to them; there are no passwords.
+
+- `/signin` asks for an email and sends a link through Resend. The page always says "check your email", so it never reveals who has an account. Each address can get 3 links per 15 minutes.
+- Links work once and expire after 15 minutes. Opening a link shows a "Sign me in" button, so email scanners can't use it up.
+- Signing in sets an `e100_session` cookie (HttpOnly, Secure, SameSite=Lax) for 30 days. `/account` shows the member's page; `/signout` ends the session.
+- Only SHA-256 hashes of links and cookies are stored (tables `login_links` and `member_sessions`; accounts live in `users`).
+- Sign-in turns on when both `DATABASE_URL` and `RESEND_API_KEY` are set. Until then `/signin` shows "Accounts are coming soon".

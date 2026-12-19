@@ -16,6 +16,10 @@ from app.scoring import score_answers
 from app.security import require_admin_dependency
 from app import reminders
 from app.models.subscriber import Subscriber
+from fastapi.responses import RedirectResponse
+from app import auth
+from app.models.user import User
+from app.models.auth_tables import LoginLink, MemberSession
 from fastapi.responses import PlainTextResponse
 from fastapi import Request
 from app import mailer
@@ -1221,3 +1225,167 @@ async def debt_payoff_result(request: Request):
         return HTMLResponse(pages.debt_payoff_page(values, error=str(exc)), status_code=400)
     result = calc.compare_methods(debts, extra)
     return pages.debt_payoff_page(values, result)
+
+
+# ---- Member accounts: email sign-in links, no passwords ------------------
+# Only SHA-256 hashes of sign-in links and session cookies are stored.
+
+
+
+def signin_enabled():
+    return bool(os.environ.get("DATABASE_URL") and os.environ.get("RESEND_API_KEY"))
+
+
+def current_member(request: Request):
+    """The signed-in member's email, or None."""
+    cookie = request.cookies.get(auth.COOKIE_NAME, "")
+    if not cookie or not os.environ.get("DATABASE_URL") or not create_missing_tables():
+        return None
+    db = SessionLocal()
+    try:
+        sess = db.query(MemberSession).filter(MemberSession.token_hash == auth.hash_secret(cookie)).first()
+        if not sess or sess.expires_at <= auth.now():
+            return None
+        user = db.query(User).filter(User.id == sess.user_id).first()
+        return user.email if user else None
+    except Exception as exc:
+        print(f"Session check could not reach the database: {db_error_summary(exc)}")
+        return None
+    finally:
+        db.close()
+
+
+@app.get("/signin", response_class=HTMLResponse)
+def signin_form(request: Request):
+    if not signin_enabled():
+        return pages.signin_unavailable_page()
+    if current_member(request):
+        return RedirectResponse("/account", status_code=303)
+    return pages.signin_page()
+
+
+@app.post("/signin", response_class=HTMLResponse)
+def signin_request(email: str = Form("")):
+    if not signin_enabled():
+        return pages.signin_unavailable_page()
+
+    cleaned = reminders.clean_email(email)
+    if not cleaned:
+        return HTMLResponse(pages.signin_page("Please enter a valid email address.", email), status_code=400)
+
+    if not create_missing_tables():
+        return HTMLResponse(pages.reminder_error_page(), status_code=503)
+
+    # The same "check your email" page whatever happens next, so the form
+    # can't be used to find out who has an account.
+    db = SessionLocal()
+    secret = None
+    try:
+        at = auth.now()
+        # Tidy up: links and sessions that have expired are no use to anyone.
+        db.query(LoginLink).filter(LoginLink.expires_at < at - 86400).delete()
+        db.query(MemberSession).filter(MemberSession.expires_at < at).delete()
+
+        recent = [row.created_at for row in
+                  db.query(LoginLink).filter(LoginLink.email == cleaned).all()]
+        if not auth.too_many_recent(recent, at):
+            secret = auth.new_secret()
+            db.add(LoginLink(
+                email=cleaned,
+                token_hash=auth.hash_secret(secret),
+                created_at=at,
+                expires_at=auth.link_expiry(at),
+                used=0,
+            ))
+        db.commit()
+    except Exception as exc:
+        db.rollback()
+        print(f"Sign-in request could not reach the database: {db_error_summary(exc)}")
+        return HTMLResponse(pages.reminder_error_page(), status_code=503)
+    finally:
+        db.close()
+
+    if secret:
+        link = f"{mailer.SITE}/signin/verify?token={secret}"
+        sent = mailer.send_via_resend(cleaned, mailer.build_signin_email(link),
+                                      os.environ.get("RESEND_API_KEY", ""))
+        if not sent:
+            print("Sign-in email could not be sent.")
+
+    return pages.signin_sent_page()
+
+
+@app.get("/signin/verify", response_class=HTMLResponse)
+def signin_confirm(token: str = ""):
+    # A button, not an instant sign-in, so email scanners that open links
+    # can't use up the one-time link before the member does.
+    if not token:
+        return pages.signin_expired_page()
+    return pages.signin_confirm_page(token)
+
+
+@app.post("/signin/verify")
+def signin_verify(token: str = Form("")):
+    if not signin_enabled() or not token:
+        return HTMLResponse(pages.signin_expired_page(), status_code=400)
+    if not create_missing_tables():
+        return HTMLResponse(pages.reminder_error_page(), status_code=503)
+
+    db = SessionLocal()
+    try:
+        link = db.query(LoginLink).filter(LoginLink.token_hash == auth.hash_secret(token)).first()
+        if not link or not auth.is_usable(link.expires_at, link.used):
+            return HTMLResponse(pages.signin_expired_page(), status_code=400)
+        link.used = 1
+
+        user = db.query(User).filter(User.email == link.email).first()
+        if not user:
+            user = User(email=link.email)
+            db.add(user)
+            db.flush()
+
+        cookie = auth.new_secret()
+        at = auth.now()
+        db.add(MemberSession(
+            user_id=user.id,
+            token_hash=auth.hash_secret(cookie),
+            created_at=at,
+            expires_at=auth.session_expiry(at),
+        ))
+        db.commit()
+    except Exception as exc:
+        db.rollback()
+        print(f"Sign-in could not reach the database: {db_error_summary(exc)}")
+        return HTMLResponse(pages.reminder_error_page(), status_code=503)
+    finally:
+        db.close()
+
+    response = RedirectResponse("/account", status_code=303)
+    response.set_cookie(value=cookie, **auth.cookie_settings())
+    return response
+
+
+@app.get("/account", response_class=HTMLResponse)
+def account(request: Request):
+    email = current_member(request)
+    if not email:
+        return RedirectResponse("/signin", status_code=303)
+    return pages.account_page(email)
+
+
+@app.post("/signout", response_class=HTMLResponse)
+def signout(request: Request):
+    cookie = request.cookies.get(auth.COOKIE_NAME, "")
+    if cookie and os.environ.get("DATABASE_URL") and create_missing_tables():
+        db = SessionLocal()
+        try:
+            db.query(MemberSession).filter(MemberSession.token_hash == auth.hash_secret(cookie)).delete()
+            db.commit()
+        except Exception as exc:
+            db.rollback()
+            print(f"Sign-out could not reach the database: {db_error_summary(exc)}")
+        finally:
+            db.close()
+    response = HTMLResponse(pages.signed_out_page())
+    response.delete_cookie(auth.COOKIE_NAME, path="/")
+    return response

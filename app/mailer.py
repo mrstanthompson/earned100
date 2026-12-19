@@ -56,6 +56,24 @@ You're getting this because you asked for a monthly reminder. <a href="{escape(l
     return {"subject": subject, "html": html, "text": text, "headers": headers}
 
 
+def build_signin_email(link):
+    """The one-time sign-in email."""
+    subject = "Your Earned100 sign-in link"
+    text = (
+        "Here's your link to sign in to Earned100:\n"
+        f"{link}\n\n"
+        "It works once and expires in 15 minutes.\n"
+        "If you didn't ask for this, you can ignore this email.\n"
+    )
+    html = f"""<div style="font-family:Arial,sans-serif;max-width:560px;margin:auto;color:#1d2733">
+<h2 style="color:#12365a">Sign in to Earned100</h2>
+<p><a href="{escape(link)}" style="display:inline-block;background:#1e8e5a;color:#fff;padding:12px 22px;border-radius:8px;text-decoration:none;font-weight:bold">Sign in</a></p>
+<p>This link works once and expires in 15 minutes.</p>
+<p style="font-size:13px;color:#5b6878">If you didn't ask for this, you can ignore this email.</p>
+</div>"""
+    return {"subject": subject, "html": html, "text": text, "headers": {}}
+
+
 def send_via_resend(to_email, message, api_key, sender=None):
     """Send one email. Returns True on success. Never raises."""
     payload = {
@@ -65,8 +83,9 @@ def send_via_resend(to_email, message, api_key, sender=None):
         "subject": message["subject"],
         "html": message["html"],
         "text": message["text"],
-        "headers": message["headers"],
     }
+    if message.get("headers"):
+        payload["headers"] = message["headers"]
     request = urllib.request.Request(
         RESEND_URL,
         data=json.dumps(payload).encode(),
