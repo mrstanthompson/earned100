@@ -22,6 +22,8 @@ from app.models.user import User
 from app.models.auth_tables import LoginLink, MemberSession
 from app.models.win_post import WinPost
 from app.models.win_extras import WinCheer, WinReply
+from app.models.weekly_checkin import WeeklyCheckin
+from app import checkins
 from sqlalchemy import func
 from app import wins
 from fastapi.responses import PlainTextResponse
@@ -1387,15 +1389,17 @@ def account(request: Request):
         return RedirectResponse("/signin", status_code=303)
     user_id, email = member
     db = SessionLocal()
+    summary = None
     try:
         mine = [_post_dict(p) for p in db.query(WinPost).filter(WinPost.user_id == user_id)
                 .order_by(WinPost.id.desc()).all()]
+        summary = _checkin_summary(db, user_id)
     except Exception as exc:
         print(f"Account page could not reach the database: {db_error_summary(exc)}")
         mine = []
     finally:
         db.close()
-    return pages.account_page(email, mine, is_site_owner(email))
+    return pages.account_page(email, mine, is_site_owner(email), summary)
 
 
 @app.post("/signout", response_class=HTMLResponse)
@@ -1773,3 +1777,101 @@ def win_report(post_id: int, request: Request):
 @app.post("/wins/replies/{reply_id}/report", response_class=HTMLResponse)
 def win_reply_report(reply_id: int, request: Request):
     return _report(request, WinReply, reply_id, "/wins")
+
+
+# ---- Weekly check-in -----------------------------------------------------
+# Private to each member: only the member who saved a check-in can see it.
+
+def _checkin_dict(c):
+    return {"week_start": c.week_start, "spending": c.spending, "saved": c.saved,
+            "feeling": c.feeling, "step": c.step, "note": c.note or ""}
+
+
+def _checkin_summary(db, user_id):
+    rows = (db.query(WeeklyCheckin).filter(WeeklyCheckin.user_id == user_id)
+            .order_by(WeeklyCheckin.week_start.desc()).limit(52).all())
+    this_week = str(checkins.week_start(date.today()))
+    current = next((r for r in rows if r.week_start == this_week), None)
+    return {
+        "this_week": _checkin_dict(current) if current else None,
+        "streak": checkins.streak([r.week_start for r in rows], date.today()),
+        "recent": [_checkin_dict(r) for r in rows if r.week_start != this_week][:8],
+    }
+
+
+@app.get("/checkin", response_class=HTMLResponse)
+def checkin_form(request: Request):
+    member = current_member_record(request)
+    if not member:
+        return RedirectResponse("/signin", status_code=303)
+    week = checkins.week_start(date.today())
+    values = None
+    db = SessionLocal()
+    try:
+        existing = db.query(WeeklyCheckin).filter(WeeklyCheckin.user_id == member[0],
+                                                  WeeklyCheckin.week_start == str(week)).first()
+        values = _checkin_dict(existing) if existing else None
+    except Exception as exc:
+        print(f"Check-in page could not reach the database: {db_error_summary(exc)}")
+    finally:
+        db.close()
+    return pages.checkin_page(values, week_label=pages._week_label(str(week)))
+
+
+@app.post("/checkin", response_class=HTMLResponse)
+def checkin_save(
+    request: Request,
+    spending: str = Form(""),
+    saved: str = Form(""),
+    feeling: str = Form(""),
+    step: str = Form(""),
+    note: str = Form(""),
+):
+    member = current_member_record(request)
+    if not member:
+        return RedirectResponse("/signin", status_code=303)
+    week = str(checkins.week_start(date.today()))
+    entry, error = checkins.clean_checkin(spending, saved, feeling, step, note)
+    if error:
+        values = {"spending": spending, "saved": saved, "feeling": feeling, "step": step, "note": note}
+        return HTMLResponse(pages.checkin_page(values, error, pages._week_label(week)), status_code=400)
+
+    db = SessionLocal()
+    try:
+        # One check-in per week: saving again this week updates it.
+        row = db.query(WeeklyCheckin).filter(WeeklyCheckin.user_id == member[0],
+                                             WeeklyCheckin.week_start == week).first()
+        if row:
+            for key, value in entry.items():
+                setattr(row, key, value)
+        else:
+            db.add(WeeklyCheckin(user_id=member[0], week_start=week, created_at=auth.now(), **entry))
+        db.commit()
+        weeks = [r.week_start for r in db.query(WeeklyCheckin.week_start)
+                 .filter(WeeklyCheckin.user_id == member[0]).all()]
+    except Exception as exc:
+        db.rollback()
+        print(f"Check-in could not reach the database: {db_error_summary(exc)}")
+        return HTMLResponse(pages.reminder_error_page(), status_code=503)
+    finally:
+        db.close()
+    lines = checkins.encouragement(entry, checkins.streak(weeks, date.today()))
+    return pages.checkin_done_page(entry, lines)
+
+
+@app.post("/checkin/delete", response_class=HTMLResponse)
+def checkin_delete_all(request: Request):
+    member = current_member_record(request)
+    if not member:
+        return RedirectResponse("/signin", status_code=303)
+    db = SessionLocal()
+    try:
+        db.query(WeeklyCheckin).filter(WeeklyCheckin.user_id == member[0]).delete()
+        db.commit()
+    except Exception as exc:
+        db.rollback()
+        print(f"Check-in delete could not reach the database: {db_error_summary(exc)}")
+        return HTMLResponse(pages.reminder_error_page(), status_code=503)
+    finally:
+        db.close()
+    return pages.checkins_deleted_page()

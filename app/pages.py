@@ -328,6 +328,12 @@ def privacy_page():
     <li>You can delete your posts any time from your account page, and your replies from the post they're on.</li>
     <li>Replies show the name you choose and are reviewed before they show. Cheers show only as a count, never who cheered.</li>
   </ul>
+  <h2>Weekly check-ins</h2>
+  <ul>
+    <li>If you do a weekly check-in, we save your answers, the step you picked and any note you write, along with the week. Nothing else.</li>
+    <li>Check-ins are private to you. They never appear on the wins wall, and no other member can see them.</li>
+    <li>You can delete all your check-ins any time from the check-in page.</li>
+  </ul>
   <h2>Members 13 and older</h2>
   <ul>
     <li>Accounts are for people 13 and older. We don't knowingly collect anything from children under 13. If you think a child under 13 has an account, write to us and we'll delete it.</li>
@@ -650,13 +656,14 @@ def signin_unavailable_page():
     return layout("Earned100 accounts", body)
 
 
-def account_page(email, my_posts=None, owner=False):
+def account_page(email, my_posts=None, owner=False, checkin=None):
     review = '<p><a class="btn secondary" href="/wins/review">Review waiting posts</a></p>' if owner else ""
     body = f"""
 <section>
   <h1>Your account</h1>
   <p>You're signed in as <strong>{escape(email)}</strong>.</p>
 </section>
+{_checkin_card(checkin)}
 <section class="grid">
   <div class="card"><h3>Your score</h3><p>Take the assessment any time to see where you stand today.</p>
     <p><a class="btn" href="/assessment">Take the assessment</a></p></div>
@@ -949,3 +956,111 @@ def _my_posts(posts):
         f'<button type="submit" class="btn secondary" style="padding:4px 12px;font-size:14px">Delete</button></form></li>'
         for p in posts)
     return f"<ul>{rows}</ul>"
+
+
+
+# ---- Weekly check-in -----------------------------------------------------------
+
+from app import checkins as _checkins
+
+
+def _checkin_card(summary):
+    """The check-in panel on the account page. summary has this_week (a check-in
+    dict or None), streak and recent (a list of past check-ins)."""
+    if summary is None:
+        return ""
+    this_week = summary.get("this_week")
+    streak = int(summary.get("streak", 0))
+    streak_text = (f"{streak} week{'s' if streak != 1 else ''} in a row" if streak else "Start your streak this week")
+    if this_week:
+        step = _checkins.STEPS.get(this_week["step"], "")
+        top = f"""<p>You've checked in this week. Your step for the week ahead:</p>
+  <p class="big" style="font-size:24px">{escape(step)}</p>
+  <p><a class="btn secondary" href="/checkin">Update this week's check-in</a></p>"""
+    else:
+        top = """<p>Take 5 minutes to look back on your week and pick one small step for the next.</p>
+  <p><a class="btn" href="/checkin">Do this week's check-in</a></p>"""
+    recent = summary.get("recent") or []
+    rows = "".join(
+        f'<li>Week of {escape(_week_label(c["week_start"]))}: '
+        f'{escape(_checkins.SPENDING.get(c["spending"], ""))} · {escape(_checkins.STEPS.get(c["step"], ""))}</li>'
+        for c in recent)
+    history = f'<details><summary>Your past weeks</summary><ul>{rows}</ul></details>' if rows else ""
+    return f"""
+<section class="promise">
+  <h2>Your weekly check-in</h2>
+  <p class="note">{escape(streak_text)}</p>
+  {top}
+  {history}
+</section>
+"""
+
+
+def _week_label(iso):
+    from datetime import date
+    d = date.fromisoformat(iso)
+    return d.strftime("%b %d").replace(" 0", " ")
+
+
+def checkin_page(values=None, error=None, week_label=""):
+    v = values or {}
+    err = f'<p class="error">{escape(error)}</p>' if error else ""
+
+    def radios(name, options):
+        return "".join(
+            f'<label class="opt"><input type="radio" name="{name}" value="{key}" required'
+            f'{" checked" if v.get(name) == key else ""}>{escape(label)}</label>'
+            for key, label in options.items())
+
+    box = 'style="width:100%;padding:12px;border:1px solid var(--line);border-radius:10px;font-size:16px"'
+    body = f"""
+<section style="max-width:680px">
+  <h1>Your weekly check-in</h1>
+  <p>Week of {escape(week_label)}. Five minutes, no judgment. Just an honest look back and one small step forward.</p>
+  {err}
+  <form action="/checkin" method="post">
+    <fieldset><legend>How did spending go this week?</legend>{radios("spending", _checkins.SPENDING)}</fieldset>
+    <fieldset><legend>Did you put anything toward savings or debt?</legend>{radios("saved", _checkins.SAVED)}</fieldset>
+    <fieldset><legend>How are you feeling about money?</legend>{radios("feeling", _checkins.FEELING)}</fieldset>
+    <fieldset><legend>Pick one small step for next week</legend>{radios("step", _checkins.STEPS)}</fieldset>
+    <p><label>A private note to yourself (optional)<br>
+      <textarea name="note" maxlength="{_checkins.MAX_NOTE}" rows="3" {box}>{escape(v.get("note", ""))}</textarea></label></p>
+    <p class="note">Your check-ins are private. Only you can see them, and they never appear on the wins wall.</p>
+    <button class="btn" type="submit">Save my check-in</button>
+  </form>
+  <form action="/checkin/delete" method="post" style="margin-top:28px">
+    <p class="note">Want a clean slate? This deletes every check-in you've saved.
+    <button type="submit" style="background:none;border:0;color:var(--blue);text-decoration:underline;cursor:pointer;font-size:15px;padding:0">Delete all my check-ins</button></p>
+  </form>
+</section>
+"""
+    return layout("Weekly check-in", body)
+
+
+def checkins_deleted_page():
+    body = """
+<section class="center">
+  <h1>Your check-ins are deleted</h1>
+  <p>Every check-in you saved is gone. You can start fresh any time.</p>
+  <p><a class="btn" href="/account">Back to my account</a></p>
+</section>
+"""
+    return layout("Check-ins deleted", body)
+
+
+def checkin_done_page(checkin, lines):
+    step = _checkins.STEPS.get(checkin["step"], "")
+    notes = "".join(f"<p>{escape(line)}</p>" for line in lines)
+    body = f"""
+<section class="center" style="max-width:640px;margin:0 auto">
+  <h1>Thanks for checking in</h1>
+  {notes}
+  <div class="card" style="margin:22px 0">
+    <p class="note" style="margin:0">Your step for next week</p>
+    <p class="big" style="font-size:26px">{escape(step)}</p>
+  </div>
+  <p><a class="btn" href="/account">Back to my account</a>
+  <a class="btn secondary" href="/wins">See the wins wall</a></p>
+</section>
+"""
+    return layout("Thanks for checking in", body)
