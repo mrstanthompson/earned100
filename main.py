@@ -10,6 +10,8 @@ from fastapi.responses import HTMLResponse
 from fastapi import Form
 
 from app.database.database import SessionLocal
+from app import pages
+from app.scoring import score_answers
 
 app = FastAPI(
     title="Earned100 API",
@@ -21,36 +23,13 @@ users = []
 
 @app.get("/", response_class=HTMLResponse)
 def home():
-    return """
-    <html>
-    <head>
-        <title>Earned100</title>
-    </head>
-    <body style="font-family: Arial; max-width: 900px; margin:auto; padding:40px;">
+    return pages.home_page()
 
-        <h1>Earned100™</h1>
 
-        <h2>Build Financial Momentum</h2>
+@app.get("/privacy", response_class=HTMLResponse)
+def privacy():
+    return pages.privacy_page()
 
-        <p>
-        Discover your Earned100 Score,
-        track your progress,
-        and achieve your goals.
-        </p>
-
-        <p>
-        <a href="/assessment">Take the Assessment</a>
-        </p>
-
-        <hr>
-
-        <p>
-        A Thompson2 Company
-        </p>
-
-    </body>
-    </html>
-    """
 
 @app.get("/users")
 def get_users():
@@ -959,118 +938,8 @@ def update_goal(
 
 @app.get("/assessment", response_class=HTMLResponse)
 def assessment():
+    return pages.assessment_page()
 
-    return """
-    <html>
-    <head>
-        <title>Earned100 Assessment</title>
-
-        <style>
-            body {
-                font-family: Arial, sans-serif;
-                max-width: 900px;
-                margin: auto;
-                padding: 40px;
-            }
-
-            h1 {
-                color: #1f4e79;
-            }
-
-            .question {
-                margin-bottom: 30px;
-            }
-        </style>
-    </head>
-
-    <body>
-
-        <h1>Earned100 Assessment</h1>
-
-        <p>
-        Complete the assessment to calculate your Earned100 Score.
-        </p>
-
-        <form action="/results" method="post">
-
-            <div class="question">
-                <h3>1. Emergency Savings</h3>
-
-                <select name="savings">
-                    <option>Less than 1 Month</option>
-                    <option>1 Month</option>
-                    <option>3 Months</option>
-                    <option>6+ Months</option>
-                </select>
-            </div>
-
-            <div class="question">
-                <h3>2. Monthly Savings Rate</h3>
-
-                <select name="savings_rate">
-                    <option>0-5%</option>
-                    <option>6-10%</option>
-                    <option>11-20%</option>
-                    <option>20%+</option>
-                </select>
-            </div>
-
-            <div class="question">
-
-                <h3>3. Debt Health</h3>
-
-                <select name="debt_health">
-                    <option>High-interest debt growing</option>
-                    <option>Making minimum payments</option>
-                    <option>Actively reducing debt</option>
-                    <option>Debt free</option>
-                </select>
-           </div>
-
-           <div class="question">
-                <h3>4. Budgeting Habits</h3>
-
-                <select name="budgeting">
-                    <option>Never</option>
-                    <option>Sometimes</option>
-                    <option>Usually</option>
-                    <option>Always</option>
-                </select>
-           </div>
-
-           <div class="question">
-               <h3>5. Credit Health</h3>
-
-               <select name="credit_score">
-                   <option>Below 580</option>
-                   <option>580-669</option>
-                   <option>670-739</option>
-                   <option>740-799</option>
-                   <option>800+</option>
-               </select>
-
-           </div>
-
-           <div class="question">
-               <h3>6. Investing Habits</h3>
-
-               <select name="investing">
-                   <option>Not investing</option>
-                   <option>Occasional contributions</option>
-                   <option>Monthly contributions</option>
-                   <option>Automated investing</option>
-               </select>
-           </div>
-
-            <button type="submit">
-                Calculate My Score
-            </button>
-
-        </form>
-
-    </body>
-    </html>
-    """
 
 @app.post("/results", response_class=HTMLResponse)
 def results(
@@ -1081,80 +950,25 @@ def results(
     credit_score: str = Form(...),
     investing: str = Form(...)
 ):
+    answers = {
+        "savings": savings,
+        "savings_rate": savings_rate,
+        "debt_health": debt_health,
+        "budgeting": budgeting,
+        "credit_score": credit_score,
+        "investing": investing,
+    }
 
-    score = 0
+    # Answers are used only to calculate the score; nothing is stored.
+    try:
+        result = score_answers(answers)
+    except ValueError:
+        return HTMLResponse(
+            pages.assessment_page(
+                error="Please answer every question, then calculate your score again.",
+                previous=answers,
+            ),
+            status_code=400,
+        )
 
-    score += calculate_points(1, savings)
-    score += calculate_points(2, savings_rate)
-    score += calculate_points(3, debt_health)
-    score += calculate_points(4, budgeting)
-    score += calculate_points(5, credit_score)
-    score += calculate_points(6, investing)
-
-    if score < 250:
-        level = "Financially Vulnerable"
-
-    elif score < 500:
-        level = "Builder"
-
-    elif score < 750:
-        level = "Momentum"
-
-    else:
-        level = "Wealth Builder"
-
-    if score < 250:
-        recommendation = "Build emergency savings."
-
-    elif score < 500:
-        recommendation = "Increase your savings rate."
-
-    elif score < 750:
-        recommendation = "Accelerate wealth building."
-
-    else:
-        recommendation = "Focus on wealth preservation."
-
-
-    return f"""
-    <html>
-    <body style="font-family: Arial, sans-serif;max-width: 900px;margin: auto;padding: 40px;background: #f8f9fa;">
-        <h1>Your Earned100 Score</h1>
-
-        <div style="
-        background:white;
-        padding:30px;
-        border-radius:12px;
-        box-shadow:0 2px 10px rgba(0,0,0,.1);
-        ">
-
-        <h2 style="
-        font-size:72px;
-        color:#1f4e79;
-        margin:0;
-        ">
-        {score}
-        </h2>
-
-        <h3 style="
-        background:#eef5ff;
-        padding:10px;
-        border-radius:8px;
-        display:inline-block;
-        ">
-        {level}
-        </h3>
-
-        <p>
-        {recommendation}
-        </p>
-
-        <a href="/dashboard/1">
-        View Dashboard
-        </a>
-
-        </div>
-
-    </body>
-    </html>
-    """
+    return pages.results_page(result)
