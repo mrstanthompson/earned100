@@ -83,7 +83,7 @@ class PageTests(unittest.TestCase):
         result = score_answers(WORST)
         html = results_page(result)
         self.assertIn(f"<strong>{result['score']}</strong>", html)
-        self.assertIn("Your next points", html)
+        self.assertIn("Your next steps", html)
         self.assertNotIn("/dashboard/", html)
 
     def test_error_keeps_previous_answers(self):

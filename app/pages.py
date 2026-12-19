@@ -21,39 +21,51 @@ DISCLAIMER = (
 )
 
 STYLE = """
+/* Warm, steady look: warm white, deep evergreen, honey accents. System fonts only,
+   so no visitor data goes to a font service. */
 :root {
-  --navy: #12365a; --blue: #1f4e79; --green: #1e8e5a; --gold: #f2b134;
-  --ink: #1d2733; --muted: #5b6878; --line: #e3e8ef; --bg: #f5f7fa; --card: #ffffff;
+  --navy: #2e3b33; --blue: #3a6553; --green: #2f6b4f; --gold: #f0c674;
+  --ink: #2b2926; --muted: #6b645a; --line: #e6e1d8; --bg: #fbf9f5; --card: #ffffff;
+  --soft: #eef4ef; --shadow: 0 1px 2px rgba(60, 45, 25, .05), 0 6px 18px rgba(60, 45, 25, .05);
+  --serif: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
 }
 * { box-sizing: border-box; }
-body { margin: 0; font-family: -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
-  color: var(--ink); background: var(--bg); line-height: 1.55; }
-a { color: var(--blue); }
-.wrap { max-width: 960px; margin: 0 auto; padding: 0 20px; }
+body { margin: 0; font-family: "Avenir Next", "Segoe UI", -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif;
+  font-size: 17px; color: var(--ink); background: var(--bg); line-height: 1.65; }
+h1, h2, h3, legend, .brand, .big { font-family: var(--serif); font-weight: 700; letter-spacing: -.005em; }
+a { color: var(--blue); text-underline-offset: 3px; }
+a:hover { color: var(--green); }
+.wrap { max-width: 980px; margin: 0 auto; padding: 0 22px; }
 header.site { background: var(--card); border-bottom: 1px solid var(--line); }
-header.site .wrap { display: flex; align-items: center; justify-content: space-between; height: 64px; }
-.brand { font-weight: 800; font-size: 20px; color: var(--navy); text-decoration: none; }
+header.site .wrap { display: flex; align-items: center; justify-content: space-between; min-height: 68px; flex-wrap: wrap; gap: 6px 0; }
+.brand { font-size: 23px; color: var(--navy); text-decoration: none; }
 .brand span { color: var(--green); }
-nav a { margin-left: 18px; text-decoration: none; color: var(--muted); font-weight: 600; }
-.hero { padding: 64px 0 40px; }
-.hero h1 { font-size: clamp(32px, 5vw, 48px); line-height: 1.15; margin: 0 0 16px; color: var(--navy); }
-.hero p.lead { font-size: 19px; color: var(--muted); max-width: 620px; margin: 0 0 28px; }
-.btn { display: inline-block; background: var(--green); color: #fff; padding: 14px 26px; border-radius: 10px;
-  font-weight: 700; text-decoration: none; border: 0; font-size: 17px; cursor: pointer; }
-.btn.secondary { background: transparent; color: var(--blue); border: 2px solid var(--blue); }
-.note { color: var(--muted); font-size: 14px; }
-.grid { display: grid; gap: 18px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
-.card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 22px; }
-.card h3 { margin: 0 0 6px; color: var(--navy); }
-section { padding: 28px 0; }
-section h2 { color: var(--navy); }
-.step-num { display: inline-block; width: 30px; height: 30px; border-radius: 50%; background: var(--navy);
-  color: #fff; text-align: center; line-height: 30px; font-weight: 700; margin-bottom: 8px; }
-fieldset { border: 1px solid var(--line); border-radius: 14px; background: var(--card); padding: 18px 22px; margin: 0 0 18px; }
+nav a { margin-left: 18px; text-decoration: none; color: var(--muted); font-weight: 600; font-size: 15px; }
+nav a:hover { color: var(--green); }
+.hero { padding: 72px 0 44px; }
+.hero h1 { font-size: clamp(34px, 5vw, 52px); line-height: 1.12; margin: 0 0 18px; color: var(--navy); }
+.hero p.lead { font-size: 20px; color: var(--muted); max-width: 640px; margin: 0 0 30px; }
+.btn { display: inline-block; background: var(--green); color: #fff; padding: 14px 28px; border-radius: 12px;
+  font-weight: 700; text-decoration: none; border: 0; font-size: 17px; cursor: pointer;
+  box-shadow: 0 2px 0 rgba(0, 0, 0, .08); transition: background .15s ease; }
+.btn:hover { background: #275a42; color: #fff; }
+.btn.secondary { background: transparent; color: var(--green); border: 2px solid var(--green); box-shadow: none; }
+.btn.secondary:hover { background: var(--soft); color: var(--green); }
+.note { color: var(--muted); font-size: 15px; }
+.grid { display: grid; gap: 20px; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 24px; box-shadow: var(--shadow); }
+.card h3 { margin: 0 0 6px; color: var(--navy); font-size: 21px; }
+section { padding: 30px 0; }
+section h2 { color: var(--navy); font-size: 30px; }
+.promise { background: var(--soft); border-radius: 22px; padding: 30px 28px; margin: 20px 0; }
+.promise h3 { color: var(--green); }
+.step-num { display: inline-block; width: 34px; height: 34px; border-radius: 50%; background: var(--gold);
+  color: var(--navy); text-align: center; line-height: 34px; font-weight: 800; margin-bottom: 10px; }
+fieldset { border: 1px solid var(--line); border-radius: 18px; background: var(--card); padding: 18px 22px; margin: 0 0 18px; }
 legend { font-weight: 700; color: var(--navy); padding: 0 6px; }
 .q { margin: 4px 0 12px; }
-.opt { display: block; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; margin: 8px 0; cursor: pointer; }
-.opt:hover { border-color: var(--blue); }
+.opt { display: block; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); margin: 8px 0; cursor: pointer; }
+.opt:hover { border-color: var(--green); background: var(--soft); }
 .opt input { margin-right: 10px; }
 .progress-note { color: var(--muted); }
 .score-ring { --pct: 0; width: 200px; height: 200px; border-radius: 50%; margin: 0 auto 12px;
@@ -63,25 +75,25 @@ legend { font-weight: 700; color: var(--navy); padding: 0 6px; }
   display: grid; place-items: center; }
 .score-ring strong { font-size: 56px; color: var(--navy); line-height: 1; }
 .score-ring small { display: block; color: var(--muted); }
-.level { display: inline-block; background: #e8f4ee; color: var(--green); font-weight: 700; padding: 6px 14px; border-radius: 999px; }
+.level { display: inline-block; background: var(--soft); color: var(--green); font-weight: 700; padding: 6px 14px; border-radius: 999px; }
 .center { text-align: center; }
 .bar { height: 10px; background: var(--line); border-radius: 999px; overflow: hidden; margin: 6px 0 2px; }
-.bar span { display: block; height: 100%; background: var(--blue); }
+.bar span { display: block; height: 100%; background: var(--green); }
 .cat-row { margin-bottom: 14px; }
 .cat-row .top { display: flex; justify-content: space-between; font-weight: 600; }
 .move { display: flex; gap: 14px; align-items: flex-start; }
-.move .pts { flex: none; background: var(--gold); color: #3b2a00; font-weight: 800; border-radius: 10px; padding: 8px 10px; min-width: 64px; text-align: center; }
-.error { background: #fdecec; border: 1px solid #f3b9b9; padding: 12px 16px; border-radius: 10px; }
+.move .pts { flex: none; background: var(--gold); color: #4a3210; font-weight: 800; border-radius: 10px; padding: 8px 10px; min-width: 64px; text-align: center; }
+.error { background: #fbefe6; border: 1px solid #ecc6ad; color: #6d3418; padding: 12px 16px; border-radius: 10px; }
 .field { margin: 0 0 14px; }
 .field label { display:block; font-weight:600; margin-bottom:4px; }
-.field input, .field select, table.debts input { width:100%; max-width:320px; padding:10px; border:1px solid var(--line); border-radius:8px; font-size:16px; }
+.field input, .field select, table.debts input { width:100%; max-width:320px; padding:10px; border:1px solid var(--line); border-radius:10px; font-size:16px; background:#fff; }
 table.debts { width:100%; border-collapse:collapse; }
 table.debts th, table.debts td { text-align:left; padding:6px; }
 table.debts input { max-width:none; }
 .big { font-size:40px; font-weight:800; color:var(--navy); margin:0; }
 .compare { width:100%; border-collapse:collapse; }
 .compare th, .compare td { text-align:left; padding:10px; border-bottom:1px solid var(--line); }
-footer.site { border-top: 1px solid var(--line); margin-top: 40px; padding: 24px 0; color: var(--muted); font-size: 14px; }
+footer.site { border-top: 1px solid var(--line); margin-top: 48px; padding: 28px 0; background: var(--card); color: var(--muted); font-size: 14px; }
 """
 
 
@@ -123,11 +135,20 @@ def home_page():
     )
     body = f"""
 <section class="hero">
-  <h1>Build financial momentum, one step at a time.</h1>
-  <p class="lead">Answer six quick questions and get your Earned100 Score, a clear picture of your financial health
-  out of 100, plus the next three steps that will raise it the most.</p>
+  <h1>Steady steps toward a stronger financial life.</h1>
+  <p class="lead">Wherever you're starting from, you belong here. Answer six honest questions, get your
+  Earned100 Score out of 100, and see the three steps that will help you most right now.</p>
   <a class="btn" href="/assessment">Get my free score</a>
-  <p class="note">About 2 minutes. No sign-up, no bank logins.</p>
+  <p class="note">About 2 minutes. Free, no sign-up, no bank logins, and your answers aren't saved.</p>
+</section>
+
+<section class="promise">
+  <h2>Our promise to you</h2>
+  <div class="grid">
+    <div><h3>Honest</h3><p>Everyone answers the same six questions and earns points the same way. The points are shown below, with nothing hidden.</p></div>
+    <div><h3>Private</h3><p>We never ask for bank logins or account numbers, and your assessment answers aren't stored.</p></div>
+    <div><h3>No judgment</h3><p>Every score is a starting point. We'll show you the next step, then cheer you on as you take it.</p></div>
+  </div>
 </section>
 
 <section>
@@ -135,7 +156,7 @@ def home_page():
   <div class="grid">
     <div class="card"><div class="step-num">1</div><h3>Answer six questions</h3><p>Savings, cash flow, debt, habits, credit and investing.</p></div>
     <div class="card"><div class="step-num">2</div><h3>See your score</h3><p>A score out of 100, with points for each part of your finances.</p></div>
-    <div class="card"><div class="step-num">3</div><h3>Earn your next points</h3><p>Get the three steps worth the most points, then come back monthly to track your progress.</p></div>
+    <div class="card"><div class="step-num">3</div><h3>Take the next step</h3><p>Start with the three steps worth the most points, then check in each month to see how far you've come.</p></div>
   </div>
 </section>
 
@@ -159,6 +180,7 @@ def home_page():
 
 <section class="center">
   <h2>Ready to find your starting point?</h2>
+  <p class="note">Small, steady steps add up. We'll be here for each one.</p>
   <a class="btn" href="/assessment">Take the assessment</a>
 </section>
 """
@@ -213,9 +235,9 @@ def results_page(result, signup=False):
             f'<div><h3>{escape(m["category"])}</h3><p>{escape(m["action"])}</p></div></div>'
             for m in result["next_moves"]
         )
-        moves_html = f'<h2>Your next points</h2><p class="note">The three steps worth the most points for you right now.</p><div class="grid">{moves}</div>'
+        moves_html = f'<h2>Your next steps</h2><p class="note">These three steps would raise your score the most right now. Pick one and start there.</p><div class="grid">{moves}</div>'
     else:
-        moves_html = "<h2>You've earned all 100</h2><p>Every area is at the top. Retake the assessment each month to keep it there.</p>"
+        moves_html = "<h2>You've earned all 100</h2><p>Every area is at the top. That took real, steady work. Check in each month to keep it there.</p>"
 
     body = f"""
 <section class="center">
@@ -235,7 +257,7 @@ def results_page(result, signup=False):
 
 <section class="card">
   <h2>Track your progress</h2>
-  <p>Your score is saved only in this browser, on this device, so you can see how it changes. Come back in about a month and retake the assessment.</p>
+  <p>Your score is saved only in this browser, on this device, so you can see how it changes. Come back in about a month and see how far you've come.</p>
   <div id="history" class="note"></div>
   <p><a class="btn" href="/assessment">Retake the assessment</a>
   <button class="btn secondary" type="button" id="clear">Clear my saved scores</button></p>
@@ -254,7 +276,7 @@ def results_page(result, signup=False):
     var diff = score - last.score;
     document.getElementById("change").textContent =
       diff === 0 ? "Same as last time." :
-      (diff > 0 ? "Up " + diff + " points since last time." : "Down " + (-diff) + " points since last time.");
+      (diff > 0 ? "Up " + diff + " points since last time. Well done." : "Down " + (-diff) + " points since last time. Every month is a fresh start.");
   }}
   list.push({{ date: new Date().toISOString().slice(0, 10), score: score }});
   list = list.slice(-24);
