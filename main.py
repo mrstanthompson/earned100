@@ -24,6 +24,8 @@ from app.models.win_post import WinPost
 from app.models.win_extras import WinCheer, WinReply
 from app.models.weekly_checkin import WeeklyCheckin
 from app.models.saved_score import SavedScore
+from app.models.member_goal import MemberGoal, GoalEntry
+from app import goals as member_goals
 from app import history
 from app import checkins
 from sqlalchemy import func
@@ -1404,12 +1406,13 @@ def account(request: Request):
                 .order_by(WinPost.id.desc()).all()]
         summary = _checkin_summary(db, user_id)
         scores = _my_scores(db, user_id)
+        my_goals = _my_goals(db, user_id)
     except Exception as exc:
         print(f"Account page could not reach the database: {db_error_summary(exc)}")
-        mine, scores = [], []
+        mine, scores, my_goals = [], [], []
     finally:
         db.close()
-    return pages.account_page(email, mine, is_site_owner(email), summary, scores)
+    return pages.account_page(email, mine, is_site_owner(email), summary, scores, my_goals)
 
 
 @app.post("/signout", response_class=HTMLResponse)
@@ -1990,3 +1993,126 @@ def score_delete_all(request: Request):
     finally:
         db.close()
     return RedirectResponse("/scores", status_code=303)
+
+
+# ---- Savings goals ---------------------------------------------------------
+# Private to each member. Paths start with /my-goals so they never meet the
+# older owner-only /goals routes.
+
+def _goal_dict(g):
+    return {"id": g.id, "kind": g.kind, "name": g.name, "target_cents": g.target_cents,
+            "saved_cents": g.saved_cents or 0, "target_date": g.target_date or "",
+            "completed_on": g.completed_on or ""}
+
+
+def _my_goals(db, user_id):
+    rows = db.query(MemberGoal).filter(MemberGoal.user_id == user_id).order_by(MemberGoal.id).all()
+    return [_goal_dict(g) for g in rows]
+
+
+def _goals_view(request, member, error=None, values=None, status_code=200):
+    db = SessionLocal()
+    try:
+        mine = _my_goals(db, member[0])
+    except Exception as exc:
+        print(f"Goals page could not reach the database: {db_error_summary(exc)}")
+        return HTMLResponse(pages.reminder_error_page(), status_code=503)
+    finally:
+        db.close()
+    return HTMLResponse(pages.goals_page(mine, date.today(), error, values), status_code=status_code)
+
+
+@app.get("/my-goals", response_class=HTMLResponse)
+def goals_home(request: Request):
+    member = current_member_record(request)
+    if not member:
+        return RedirectResponse("/signin", status_code=303)
+    return _goals_view(request, member)
+
+
+@app.post("/my-goals", response_class=HTMLResponse)
+def goal_create(
+    request: Request,
+    kind: str = Form(""),
+    name: str = Form(""),
+    target: str = Form(""),
+    target_date: str = Form(""),
+):
+    member = current_member_record(request)
+    if not member:
+        return RedirectResponse("/signin", status_code=303)
+    values = {"kind": kind, "name": name, "target": target, "target_date": target_date}
+    goal, error = member_goals.clean_goal(kind, name, target, target_date, date.today())
+    if error:
+        return _goals_view(request, member, error, values, 400)
+    db = SessionLocal()
+    try:
+        active = db.query(MemberGoal).filter(MemberGoal.user_id == member[0],
+                                             MemberGoal.completed_on == "").count()
+        if active >= member_goals.MAX_ACTIVE:
+            db.close()
+            return _goals_view(request, member, "Please finish or delete a goal before adding another.", values, 400)
+        db.add(MemberGoal(user_id=member[0], saved_cents=0, completed_on="", created_at=auth.now(), **goal))
+        db.commit()
+    except Exception as exc:
+        db.rollback()
+        print(f"Goal create could not reach the database: {db_error_summary(exc)}")
+        return HTMLResponse(pages.reminder_error_page(), status_code=503)
+    finally:
+        db.close()
+    return RedirectResponse("/my-goals", status_code=303)
+
+
+@app.post("/my-goals/{goal_id}/add", response_class=HTMLResponse)
+def goal_add(goal_id: int, request: Request, amount: str = Form("")):
+    member = current_member_record(request)
+    if not member:
+        return RedirectResponse("/signin", status_code=303)
+    cents, error = member_goals.clean_amount(amount)
+    if error:
+        return _goals_view(request, member, error, None, 400)
+    db = SessionLocal()
+    reached = None
+    try:
+        goal = db.query(MemberGoal).filter(MemberGoal.id == goal_id, MemberGoal.user_id == member[0]).first()
+        if not goal:
+            raise HTTPException(status_code=404)
+        goal.saved_cents = max(0, (goal.saved_cents or 0) + cents)
+        db.add(GoalEntry(goal_id=goal.id, user_id=member[0], amount_cents=cents,
+                         logged_on=str(date.today()), created_at=auth.now()))
+        if goal.saved_cents >= goal.target_cents and not goal.completed_on:
+            goal.completed_on = str(date.today())
+            reached = _goal_dict(goal)
+        db.commit()
+    except HTTPException:
+        raise
+    except Exception as exc:
+        db.rollback()
+        print(f"Goal update could not reach the database: {db_error_summary(exc)}")
+        return HTMLResponse(pages.reminder_error_page(), status_code=503)
+    finally:
+        db.close()
+    if reached:
+        return pages.goal_reached_page(reached)
+    return RedirectResponse("/my-goals", status_code=303)
+
+
+@app.post("/my-goals/{goal_id}/delete")
+def goal_delete(goal_id: int, request: Request):
+    member = current_member_record(request)
+    if not member:
+        return RedirectResponse("/signin", status_code=303)
+    db = SessionLocal()
+    try:
+        # Members can delete only their own goals; the logged amounts go with them.
+        deleted = db.query(MemberGoal).filter(MemberGoal.id == goal_id,
+                                              MemberGoal.user_id == member[0]).delete()
+        if deleted:
+            db.query(GoalEntry).filter(GoalEntry.goal_id == goal_id, GoalEntry.user_id == member[0]).delete()
+        db.commit()
+    except Exception as exc:
+        db.rollback()
+        print(f"Goal delete could not reach the database: {db_error_summary(exc)}")
+    finally:
+        db.close()
+    return RedirectResponse("/my-goals", status_code=303)
