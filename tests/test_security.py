@@ -15,6 +15,7 @@ PUBLIC = {
     ("get", "/templates"), ("get", "/momentum"),
     ("get", "/calculators"), ("get", "/calculators/emergency-fund"), ("post", "/calculators/emergency-fund"),
     ("get", "/calculators/debt-payoff"), ("post", "/calculators/debt-payoff"),
+    ("get", "/calculators/budget"), ("post", "/calculators/budget"),
     ("post", "/reminders"), ("get", "/reminders/stop"), ("post", "/reminders/stop"),
     # Member pages: /account checks the member's own sign-in instead of the owner's key.
     ("get", "/signin"), ("post", "/signin"), ("get", "/signin/verify"), ("post", "/signin/verify"),
