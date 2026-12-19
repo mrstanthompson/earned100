@@ -26,6 +26,8 @@ PUBLIC = {
     ("get", "/wins/{post_id}"), ("post", "/wins/{post_id}/cheer"), ("post", "/wins/{post_id}/replies"),
     ("post", "/wins/replies/{reply_id}/delete"),
     ("post", "/wins/replies/{reply_id}/approve"), ("post", "/wins/replies/{reply_id}/decline"),
+    # Community safety: the rules page is public; reporting needs a member.
+    ("get", "/community-rules"), ("post", "/wins/{post_id}/report"), ("post", "/wins/replies/{reply_id}/report"),
 }
 
 
