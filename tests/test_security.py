@@ -30,6 +30,8 @@ PUBLIC = {
     ("get", "/community-rules"), ("post", "/wins/{post_id}/report"), ("post", "/wins/replies/{reply_id}/report"),
     # Weekly check-in: private to the signed-in member.
     ("get", "/checkin"), ("post", "/checkin"), ("post", "/checkin/delete"),
+    # Saved score history: private to the signed-in member.
+    ("post", "/scores/save"), ("get", "/scores"), ("post", "/scores/{score_id}/delete"), ("post", "/scores/delete-all"),
 }
 
 
