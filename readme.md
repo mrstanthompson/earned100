@@ -57,3 +57,10 @@ reports how many would be sent; add `?confirm=yes` to send. The workflow
 `.github/workflows/monthly_reminders.yml` calls it on the 1st of each month
 once the `ADMIN_API_KEY` repository secret is set. Each run sends at most 95
 emails to stay under Resend's free-plan daily limit.
+
+## Free calculators
+
+`/calculators`, `/calculators/emergency-fund` and `/calculators/debt-payoff`
+are public tools that bring in visitors and lead them to the assessment. The
+math lives in `app/calculators.py` and the pages in `app/pages.py`. Nothing
+entered is stored or logged.

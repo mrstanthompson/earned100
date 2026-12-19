@@ -13,6 +13,8 @@ PUBLIC = {
     ("get", "/"), ("get", "/privacy"), ("get", "/assessment"), ("post", "/results"),
     ("get", "/assessment/questions"), ("get", "/healthscore/demo"),
     ("get", "/templates"), ("get", "/momentum"),
+    ("get", "/calculators"), ("get", "/calculators/emergency-fund"), ("post", "/calculators/emergency-fund"),
+    ("get", "/calculators/debt-payoff"), ("post", "/calculators/debt-payoff"),
     ("post", "/reminders"), ("get", "/reminders/stop"), ("post", "/reminders/stop"),
 }
 
