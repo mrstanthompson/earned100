@@ -174,7 +174,7 @@ def _fmt(points):
     return f"{points:g}"
 
 
-def results_page(result):
+def results_page(result, signup=False):
     score = result["score"]
     rows = "".join(
         f'<div class="cat-row"><div class="top"><span>{escape(c["name"])}</span>'
@@ -216,6 +216,8 @@ def results_page(result):
   <p><a class="btn" href="/assessment">Retake the assessment</a>
   <button class="btn secondary" type="button" id="clear">Clear my saved scores</button></p>
 </section>
+
+{reminder_form() if signup else ''}
 
 <script>
 (function () {{
@@ -260,6 +262,12 @@ def privacy_page():
     <li>Your score history is kept only in your own browser. You can clear it any time from the results page.</li>
     <li>Any information saved on our servers can be read only by Earned100's owner, never by other visitors.</li>
   </ul>
+  <h2>Monthly reminders</h2>
+  <ul>
+    <li>If you ask for a monthly reminder, we save your email address and the date you signed up. Nothing else, not your score or your answers.</li>
+    <li>We use your email only to remind you to retake the assessment. We never sell or share it.</li>
+    <li>Every reminder has a link to stop them, and that removes you from the list.</li>
+  </ul>
   <h2>Not advice</h2>
   <p>Earned100 is an educational tool. Your score and suggested steps are general guidance, not financial, tax or legal advice.</p>
   <h2>Questions</h2>
@@ -267,3 +275,67 @@ def privacy_page():
 </section>
 """
     return layout("Earned100 Privacy", body)
+
+
+def reminder_form(error=None, email=""):
+    err = f'<p class="error">{escape(error)}</p>' if error else ""
+    return f"""
+<section class="card" id="reminders">
+  <h2>Get a monthly reminder</h2>
+  <p>Small steps add up when you check in. We'll send one email a month reminding you to retake the assessment.</p>
+  {err}
+  <form action="/reminders" method="post">
+    <p><label>Email address<br><input type="email" name="email" required maxlength="254" value="{escape(email)}"
+      style="width:100%;max-width:420px;padding:12px;border:1px solid var(--line);border-radius:10px;font-size:16px"></label></p>
+    <p><label><input type="checkbox" name="consent" value="yes" required>
+      Yes, email me a monthly reminder. I can stop them any time.</label></p>
+    <button class="btn" type="submit">Remind me monthly</button>
+  </form>
+  <p class="note">We save only your email address, never your score or answers. <a href="/privacy">Privacy</a></p>
+</section>
+"""
+
+
+def reminder_signup_page(error=None, email=""):
+    body = f"<section><h1>Monthly reminders</h1></section>{reminder_form(error, email)}"
+    return layout("Earned100 monthly reminders", body)
+
+
+def reminder_done_page():
+    body = """
+<section class="center">
+  <h1>You're on the list</h1>
+  <p>We'll email you once a month to retake your assessment. Every email has a link to stop them.</p>
+  <p><a class="btn" href="/">Back to Earned100</a></p>
+</section>
+"""
+    return layout("Earned100 monthly reminders", body)
+
+
+def unsubscribed_page(found):
+    if found:
+        msg = "You won't get any more reminders, and your email has been removed from the list."
+    else:
+        msg = "That link isn't valid anymore. If you're still getting reminders, reply to one and we'll remove you."
+    body = f"""
+<section class="center">
+  <h1>Reminders stopped</h1>
+  <p>{escape(msg)}</p>
+  <p><a class="btn" href="/">Back to Earned100</a></p>
+</section>
+"""
+    return layout("Earned100 monthly reminders", body)
+
+
+def stop_confirm_page(token):
+    body = f"""
+<section class="center">
+  <h1>Stop monthly reminders?</h1>
+  <p>This removes your email address from the Earned100 reminder list.</p>
+  <form action="/reminders/stop" method="post">
+    <input type="hidden" name="token" value="{escape(token)}">
+    <button class="btn" type="submit">Stop my reminders</button>
+  </form>
+</section>
+"""
+    return layout("Earned100 monthly reminders", body)

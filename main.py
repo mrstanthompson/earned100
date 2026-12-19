@@ -13,6 +13,9 @@ from app.database.database import SessionLocal
 from app import pages
 from app.scoring import score_answers
 from app.security import require_admin_dependency
+from app import reminders
+from app.models.subscriber import Subscriber
+from fastapi.responses import PlainTextResponse
 from fastapi import Depends
 
 # Pages that read or change saved data need the owner's key (see app/security.py).
@@ -976,4 +979,94 @@ def results(
             status_code=400,
         )
 
-    return pages.results_page(result)
+    return pages.results_page(result, signup=reminders.signups_enabled())
+
+
+# ---- Monthly reminder signups ------------------------------------------
+# Only the email address, signup date and an unsubscribe token are saved.
+
+@app.post("/reminders", response_class=HTMLResponse)
+def reminder_signup(
+    email: str = Form(""),
+    consent: str = Form("")
+):
+    if not reminders.signups_enabled():
+        return HTMLResponse(pages.unsubscribed_page(False), status_code=404)
+
+    cleaned = reminders.clean_email(email)
+
+    if not cleaned:
+        return HTMLResponse(
+            pages.reminder_signup_page("Please enter a valid email address.", email),
+            status_code=400,
+        )
+
+    if consent != "yes":
+        return HTMLResponse(
+            pages.reminder_signup_page("Please tick the box to confirm you want monthly reminders.", cleaned),
+            status_code=400,
+        )
+
+    db = SessionLocal()
+
+    try:
+        existing = db.query(Subscriber).filter(Subscriber.email == cleaned).first()
+
+        # Same answer whether or not the email was already on the list,
+        # so the form can't be used to check who has signed up.
+        if not existing:
+            db.add(Subscriber(
+                email=cleaned,
+                signed_up_on=str(date.today()),
+                unsubscribe_token=reminders.new_token(),
+            ))
+            db.commit()
+    finally:
+        db.close()
+
+    return pages.reminder_done_page()
+
+
+@app.get("/reminders/stop", response_class=HTMLResponse)
+def reminder_stop_confirm(token: str = ""):
+    # A button, not an instant unsubscribe, so email scanners that open
+    # links can't remove people by accident.
+    return pages.stop_confirm_page(token)
+
+
+@app.post("/reminders/stop", response_class=HTMLResponse)
+def reminder_stop(token: str = Form("")):
+    if not reminders.signups_enabled() or not token:
+        return pages.unsubscribed_page(False)
+
+    db = SessionLocal()
+
+    try:
+        sub = db.query(Subscriber).filter(Subscriber.unsubscribe_token == token).first()
+        found = sub is not None
+        if found:
+            db.delete(sub)
+            db.commit()
+    finally:
+        db.close()
+
+    return pages.unsubscribed_page(found)
+
+
+@app.get("/reminders/list", response_class=PlainTextResponse, dependencies=ADMIN_ONLY)
+def reminder_list():
+    """CSV of everyone on the reminder list, for the owner's email tool.
+    Each row has the unsubscribe link to put in that person's email."""
+    db = SessionLocal()
+
+    try:
+        subs = db.query(Subscriber).order_by(Subscriber.id).all()
+        lines = ["email,signed_up_on,unsubscribe_link"]
+        for sub in subs:
+            lines.append(
+                f"{sub.email},{sub.signed_up_on},https://earned100.com/reminders/stop?token={sub.unsubscribe_token}"
+            )
+    finally:
+        db.close()
+
+    return "\n".join(lines) + "\n"

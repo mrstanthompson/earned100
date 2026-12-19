@@ -38,3 +38,12 @@ Pages that read or change saved data (users, posts, comments, saved answers,
 score history, dashboard, goals) need the `ADMIN_API_KEY` environment variable
 to be set and the same value sent in the `X-Admin-Key` header. Without the key
 they answer "Not Found". See `app/security.py`.
+
+## Monthly reminder signups
+
+When `DATABASE_URL` is set, the results page offers a monthly reminder signup.
+Only the email address, signup date and a private unsubscribe token are saved
+(table `subscribers`, created by `create_tables.py`). `/reminders/list`
+(owner's key required) returns a CSV with each person's stop link to use in
+the reminder email. Sending the emails needs an email service, which isn't
+set up yet.
