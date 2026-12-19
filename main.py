@@ -1158,3 +1158,66 @@ def reminder_send(confirm: str = ""):
     result = mailer.send_all(subs)
     print(f"Monthly reminders: {result}")
     return result
+
+
+# ---- Free calculators ---------------------------------------------------
+# Public pages. Nothing entered here is stored or logged.
+
+from app import calculators as calc
+
+
+@app.get("/calculators", response_class=HTMLResponse)
+def calculators_home():
+    return pages.calculators_page()
+
+
+@app.get("/calculators/emergency-fund", response_class=HTMLResponse)
+def emergency_fund_form():
+    return pages.emergency_fund_page()
+
+
+@app.post("/calculators/emergency-fund", response_class=HTMLResponse)
+async def emergency_fund_result(request: Request):
+    form = await request.form()
+    values = {k: str(form.get(k, "")) for k in ("monthly_essentials", "current_savings", "monthly_saving", "target_months")}
+    try:
+        essentials = calc.parse_money(values["monthly_essentials"], "your monthly essential bills", allow_zero=False)
+        current = calc.parse_money(values["current_savings"], "your current savings")
+        monthly = calc.parse_money(values["monthly_saving"], "what you can save each month")
+        months = 3 if values["target_months"] == "3" else 6
+    except ValueError as exc:
+        return HTMLResponse(pages.emergency_fund_page(values, error=str(exc)), status_code=400)
+    result = calc.emergency_fund(essentials, current, monthly, months)
+    return pages.emergency_fund_page(values, result)
+
+
+@app.get("/calculators/debt-payoff", response_class=HTMLResponse)
+def debt_payoff_form():
+    return pages.debt_payoff_page()
+
+
+@app.post("/calculators/debt-payoff", response_class=HTMLResponse)
+async def debt_payoff_result(request: Request):
+    form = await request.form()
+    keys = ["extra"] + [f"{f}{i}" for i in range(1, pages.DEBT_ROWS + 1) for f in ("name", "balance", "apr", "minimum")]
+    values = {k: str(form.get(k, ""))[:60] for k in keys}
+    debts = []
+    try:
+        for i in range(1, pages.DEBT_ROWS + 1):
+            row = [values[f"{f}{i}"].strip() for f in ("name", "balance", "apr", "minimum")]
+            if not any(row[1:]):
+                continue
+            label = row[0] or f"Debt {i}"
+            debts.append(calc.Debt(
+                name=label if label not in [d.name for d in debts] else f"{label} ({i})",
+                balance=calc.parse_money(row[1], f"the balance for {label}", allow_zero=False),
+                apr=calc.parse_rate(row[2], f"the interest rate for {label}"),
+                minimum=calc.parse_money(row[3], f"the minimum payment for {label}", allow_zero=False),
+            ))
+        if not debts:
+            raise ValueError("Please enter at least one debt.")
+        extra = calc.parse_money(values["extra"] or "0", "the extra monthly payment")
+    except ValueError as exc:
+        return HTMLResponse(pages.debt_payoff_page(values, error=str(exc)), status_code=400)
+    result = calc.compare_methods(debts, extra)
+    return pages.debt_payoff_page(values, result)

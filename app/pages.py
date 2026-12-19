@@ -1,4 +1,4 @@
-"""HTML for the public pages: home, assessment, results and privacy.
+"""HTML for the public pages: home, assessment, results, privacy and calculators.
 
 Plain Python with no dependencies, so the pages can be tested on their own.
 All dynamic text is escaped.
@@ -7,6 +7,11 @@ All dynamic text is escaped.
 from html import escape
 
 from app.scoring import CATEGORIES, LEVELS
+
+DEFAULT_DESCRIPTION = (
+    "Take the free 2-minute Earned100 assessment, get your financial health score "
+    "out of 100, and see the next steps worth the most points."
+)
 
 CONTACT_EMAIL = "hello@earned100.com"
 
@@ -67,24 +72,33 @@ legend { font-weight: 700; color: var(--navy); padding: 0 6px; }
 .move { display: flex; gap: 14px; align-items: flex-start; }
 .move .pts { flex: none; background: var(--gold); color: #3b2a00; font-weight: 800; border-radius: 10px; padding: 8px 10px; min-width: 64px; text-align: center; }
 .error { background: #fdecec; border: 1px solid #f3b9b9; padding: 12px 16px; border-radius: 10px; }
+.field { margin: 0 0 14px; }
+.field label { display:block; font-weight:600; margin-bottom:4px; }
+.field input, .field select, table.debts input { width:100%; max-width:320px; padding:10px; border:1px solid var(--line); border-radius:8px; font-size:16px; }
+table.debts { width:100%; border-collapse:collapse; }
+table.debts th, table.debts td { text-align:left; padding:6px; }
+table.debts input { max-width:none; }
+.big { font-size:40px; font-weight:800; color:var(--navy); margin:0; }
+.compare { width:100%; border-collapse:collapse; }
+.compare th, .compare td { text-align:left; padding:10px; border-bottom:1px solid var(--line); }
 footer.site { border-top: 1px solid var(--line); margin-top: 40px; padding: 24px 0; color: var(--muted); font-size: 14px; }
 """
 
 
-def layout(title, body):
+def layout(title, body, description=DEFAULT_DESCRIPTION):
     return f"""<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{escape(title)}</title>
-<meta name="description" content="Take the free 2-minute Earned100 assessment, get your financial health score out of 100, and see the next steps worth the most points.">
+<meta name="description" content="{escape(description)}">
 <style>{STYLE}</style>
 </head>
 <body>
 <header class="site"><div class="wrap">
   <a class="brand" href="/">Earned<span>100</span>&trade;</a>
-  <nav><a href="/assessment">Assessment</a><a href="/privacy">Privacy</a></nav>
+  <nav><a href="/assessment">Assessment</a><a href="/calculators">Calculators</a><a href="/privacy">Privacy</a></nav>
 </div></header>
 <main class="wrap">
 {body}
@@ -122,6 +136,14 @@ def home_page():
     <div class="card"><div class="step-num">1</div><h3>Answer six questions</h3><p>Savings, cash flow, debt, habits, credit and investing.</p></div>
     <div class="card"><div class="step-num">2</div><h3>See your score</h3><p>A score out of 100, with points for each part of your finances.</p></div>
     <div class="card"><div class="step-num">3</div><h3>Earn your next points</h3><p>Get the three steps worth the most points, then come back monthly to track your progress.</p></div>
+  </div>
+</section>
+
+<section>
+  <h2>Free money calculators</h2>
+  <div class="grid">
+    <div class="card"><h3>Emergency fund calculator</h3><p>How much to save for 3 or 6 months of essentials, and when you'll get there.</p><p><a href="/calculators/emergency-fund">Open the calculator</a></p></div>
+    <div class="card"><h3>Debt payoff planner</h3><p>Compare avalanche and snowball, and see your debt-free date.</p><p><a href="/calculators/debt-payoff">Open the planner</a></p></div>
   </div>
 </section>
 
@@ -352,3 +374,161 @@ def reminder_error_page():
 </section>
 """
     return layout("Earned100 monthly reminders", body)
+
+
+# ---- Free calculators ----------------------------------------------------
+
+CALC_CTA = """
+<section class="card center">
+  <h2>See the bigger picture</h2>
+  <p>This calculator covers one part of your finances. The free Earned100 assessment scores all six, out of 100, and shows the next steps worth the most points.</p>
+  <p><a class="btn" href="/assessment">Get my free Earned100 Score</a></p>
+</section>
+"""
+
+
+def _money(value):
+    return f"${value:,.0f}" if value >= 100 else f"${value:,.2f}"
+
+
+def _months_text(months):
+    if months is None:
+        return "not at this pace"
+    if months == 0:
+        return "already there"
+    years, rest = divmod(months, 12)
+    parts = []
+    if years:
+        parts.append(f"{years} year{'s' if years != 1 else ''}")
+    if rest:
+        parts.append(f"{rest} month{'s' if rest != 1 else ''}")
+    return " ".join(parts)
+
+
+def calculators_page():
+    body = """
+<section class="hero">
+  <h1>Free money calculators</h1>
+  <p class="lead">Quick, private tools for two of the most common money goals. Nothing you type is saved.</p>
+</section>
+<section>
+  <div class="grid">
+    <div class="card"><h3>Emergency fund calculator</h3>
+      <p>How much you need for 3 or 6 months of essential bills, and how long it takes to get there.</p>
+      <p><a class="btn" href="/calculators/emergency-fund">Open</a></p></div>
+    <div class="card"><h3>Debt payoff planner</h3>
+      <p>Compare the avalanche and snowball methods and see your debt-free date and total interest.</p>
+      <p><a class="btn" href="/calculators/debt-payoff">Open</a></p></div>
+  </div>
+</section>
+""" + CALC_CTA
+    return layout("Free money calculators | Earned100", body,
+                  "Free emergency fund and debt payoff calculators from Earned100. Private, quick and no sign-up.")
+
+
+def emergency_fund_page(values=None, result=None, error=None):
+    v = values or {}
+    def val(k, d=""):
+        return escape(str(v.get(k, d)))
+    sel = v.get("target_months", "6")
+    err = f'<p class="error">{escape(error)}</p>' if error else ""
+    form = f"""
+<section>
+  <h1>Emergency fund calculator</h1>
+  <p class="note">Essential bills are the ones you can't skip: housing, utilities, food, insurance, transportation and minimum debt payments. Nothing you enter is saved.</p>
+  {err}
+  <form method="post" action="/calculators/emergency-fund" class="card">
+    <div class="field"><label for="ess">Monthly essential bills ($)</label><input id="ess" name="monthly_essentials" inputmode="decimal" value="{val('monthly_essentials')}" required></div>
+    <div class="field"><label for="cur">Emergency savings you have now ($)</label><input id="cur" name="current_savings" inputmode="decimal" value="{val('current_savings', '0')}" required></div>
+    <div class="field"><label for="mon">Amount you can save each month ($)</label><input id="mon" name="monthly_saving" inputmode="decimal" value="{val('monthly_saving', '0')}" required></div>
+    <div class="field"><label for="tm">Goal</label><select id="tm" name="target_months">
+      <option value="3"{' selected' if sel == '3' else ''}>3 months of essentials</option>
+      <option value="6"{' selected' if sel != '3' else ''}>6 months of essentials</option></select></div>
+    <button class="btn" type="submit">Calculate</button>
+  </form>
+</section>"""
+    out = ""
+    if result:
+        rows = "".join(
+            f"<tr><td>{m['months_covered']} month{'s' if m['months_covered'] > 1 else ''} of essentials</td>"
+            f"<td>{_money(m['amount'])}</td><td>{escape(_months_text(m['months_away']))}</td></tr>"
+            for m in result["milestones"]
+        )
+        when = _months_text(result["months_to_goal"])
+        out = f"""
+<section class="card">
+  <h2>Your emergency fund goal</h2>
+  <p class="big">{_money(result['target'])}</p>
+  <div class="bar"><span style="width:{result['progress_percent']}%"></span></div>
+  <p>You have about <strong>{result['months_covered_now']} months</strong> of essentials saved, {result['progress_percent']}% of your goal.
+  {'You still need <strong>' + _money(result['gap']) + '</strong>, and at your current pace you will get there in <strong>' + escape(when) + '</strong>.' if result['gap'] > 0 else '<strong>You have reached this goal.</strong>'}</p>
+  <table class="compare"><tr><th>Milestone</th><th>Amount</th><th>Time to reach</th></tr>{rows}</table>
+  <p class="note">Tip: keep this money in a separate savings account, and set up an automatic transfer on payday so it grows without effort.</p>
+</section>"""
+    return layout("Emergency fund calculator | Earned100", form + out + CALC_CTA,
+                  "How much should your emergency fund be? Calculate 3 or 6 months of essential bills and how long it takes to save it. Free and private.")
+
+
+DEBT_ROWS = 5
+
+
+def debt_payoff_page(values=None, result=None, error=None):
+    v = values or {}
+    def val(k):
+        return escape(str(v.get(k, "")))
+    rows = "".join(
+        f"<tr><td><input name='name{i}' aria-label='Debt {i} name' placeholder='e.g. Visa card' value='{val('name'+str(i))}'></td>"
+        f"<td><input name='balance{i}' aria-label='Debt {i} balance' inputmode='decimal' value='{val('balance'+str(i))}'></td>"
+        f"<td><input name='apr{i}' aria-label='Debt {i} interest rate' inputmode='decimal' value='{val('apr'+str(i))}'></td>"
+        f"<td><input name='minimum{i}' aria-label='Debt {i} minimum payment' inputmode='decimal' value='{val('minimum'+str(i))}'></td></tr>"
+        for i in range(1, DEBT_ROWS + 1)
+    )
+    err = f'<p class="error">{escape(error)}</p>' if error else ""
+    form = f"""
+<section>
+  <h1>Debt payoff planner</h1>
+  <p class="note">List up to {DEBT_ROWS} debts, not counting a mortgage. Leave unused rows blank. Nothing you enter is saved.</p>
+  {err}
+  <form method="post" action="/calculators/debt-payoff" class="card">
+    <table class="debts"><tr><th>Debt</th><th>Balance ($)</th><th>Interest rate (%)</th><th>Minimum payment ($/mo)</th></tr>{rows}</table>
+    <div class="field" style="margin-top:14px"><label for="extra">Extra you can pay each month on top of the minimums ($)</label>
+      <input id="extra" name="extra" inputmode="decimal" value="{val('extra') or '0'}"></div>
+    <button class="btn" type="submit">Compare plans</button>
+  </form>
+</section>"""
+    out = ""
+    if result:
+        a, s_, m = result["avalanche"], result["snowball"], result["minimums_only"]
+        def cell_months(p):
+            return escape(_months_text(p["months"])) if p and p["months"] is not None else "not paid off at this pace"
+        def cell_interest(p):
+            return _money(p["total_interest"]) if p and p["total_interest"] is not None else "keeps growing"
+        compare = (
+            f"<tr><td><strong>Avalanche</strong><br><span class='note'>highest interest rate first</span></td><td>{cell_months(a)}</td><td>{cell_interest(a)}</td></tr>"
+            f"<tr><td><strong>Snowball</strong><br><span class='note'>smallest balance first</span></td><td>{cell_months(s_)}</td><td>{cell_interest(s_)}</td></tr>"
+        )
+        if m:
+            compare += f"<tr><td><strong>Minimums only</strong></td><td>{cell_months(m)}</td><td>{cell_interest(m)}</td></tr>"
+        note = ""
+        if a["total_interest"] is not None and s_["total_interest"] is not None:
+            diff = round(s_["total_interest"] - a["total_interest"], 2)
+            if diff >= 1:
+                note = f"<p>Avalanche saves about <strong>{_money(diff)}</strong> in interest. Snowball clears your first debt sooner, which some people find keeps them going.</p>"
+            else:
+                note = "<p>Both methods cost about the same here, so pick the one you'll stick with. Snowball gives quicker early wins.</p>"
+        if m and m["total_interest"] is not None and a["total_interest"] is not None:
+            saved = round(m["total_interest"] - a["total_interest"], 2)
+            if saved >= 1:
+                note += f"<p>Your extra payment saves about <strong>{_money(saved)}</strong> in interest compared with paying only the minimums.</p>"
+        if a["months"] is None:
+            note = "<p class='error'>At these payments the debt doesn't get paid off, because the interest is larger than what's paid each month. Try a larger extra payment.</p>"
+        order = " then ".join(escape(n) for n in a["order"])
+        out = f"""
+<section class="card">
+  <h2>Your payoff plans</h2>
+  <table class="compare"><tr><th>Plan</th><th>Debt-free in</th><th>Total interest</th></tr>{compare}</table>
+  {note}
+  <p class="note">Avalanche order: {order}. Estimates assume fixed rates and no new charges.</p>
+</section>"""
+    return layout("Debt payoff planner: avalanche vs snowball | Earned100", form + out + CALC_CTA,
+                  "Compare the debt avalanche and snowball methods. See your debt-free date and total interest. Free and private.")
