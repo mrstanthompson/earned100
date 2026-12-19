@@ -37,7 +37,7 @@ def build_reminder_email(token):
         "which next step is worth the most points:\n"
         f"{SITE}/assessment\n\n"
         "Small, steady steps add up.\n\n"
-        "Earned100 is an educational tool, not financial, tax or legal advice.\n"
+        "Earned100 is an educational tool, not personalized investment, tax or legal advice.\n"
         f"Stop these reminders: {link}\n"
     )
     html = f"""<div style="font-family:Arial,sans-serif;max-width:560px;margin:auto;color:#1d2733">
@@ -46,7 +46,7 @@ def build_reminder_email(token):
 <p><a href="{SITE}/assessment" style="display:inline-block;background:#1e8e5a;color:#fff;padding:12px 22px;border-radius:8px;text-decoration:none;font-weight:bold">Take this month's assessment</a></p>
 <p>Small, steady steps add up.</p>
 <hr style="border:none;border-top:1px solid #e3e8ef">
-<p style="font-size:13px;color:#5b6878">Earned100 is an educational tool, not financial, tax or legal advice.<br>
+<p style="font-size:13px;color:#5b6878">Earned100 is an educational tool, not personalized investment, tax or legal advice.<br>
 You're getting this because you asked for a monthly reminder. <a href="{escape(link)}">Stop these reminders</a></p>
 </div>"""
     headers = {

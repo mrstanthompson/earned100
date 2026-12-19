@@ -110,3 +110,7 @@ Signed-in members set private goals at `/my-goals` (emergency fund, pay off a de
 ### Budget builder
 
 `/calculators/budget` splits monthly take-home pay with the 50/30/20 guide (needs, wants, savings). If a visitor also enters what they spend now, it shows each share against the guide, what's left over or overspent, and a few warm notes. Nothing is saved, and no sign-in is needed (`calculators.budget_plan`).
+
+## Brand
+
+Colors: Evergreen #1F4D3A, Deep Pine #17261F, Honey #E3A83B, Mint #CFE6D6, Cream #FAF6EE, Honey dark #A86A12. Fonts: Fraunces for headings and Inter for text, loaded from Google Fonts (the Privacy page says so). The growth-ring logo is inline SVG in `pages.layout`. Levels: Starting 0–24, Steadying 25–49, Building 50–74, Thriving 75–100.

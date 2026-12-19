@@ -55,18 +55,18 @@ def chart_svg(scores, width=640, height=220):
     line = " ".join(f"{x:.1f},{y:.1f}" for x, y in coords)
     grid = "".join(
         f'<line x1="{pad_l}" x2="{width - pad_r}" y1="{pad_t + h - h * v / 100:.1f}" y2="{pad_t + h - h * v / 100:.1f}" '
-        f'stroke="#e6e1d8"/><text x="{pad_l - 8}" y="{pad_t + h - h * v / 100 + 4:.1f}" text-anchor="end" '
-        f'font-size="12" fill="#6b645a">{v}</text>'
+        f'stroke="#CFE6D6"/><text x="{pad_l - 8}" y="{pad_t + h - h * v / 100 + 4:.1f}" text-anchor="end" '
+        f'font-size="12" fill="#4D5A53">{v}</text>'
         for v in (0, 25, 50, 75, 100))
     dots = "".join(
-        f'<circle cx="{x:.1f}" cy="{y:.1f}" r="5" fill="#2f6b4f"><title>{escape(p["saved_on"])}: {int(p["score"])}</title></circle>'
+        f'<circle cx="{x:.1f}" cy="{y:.1f}" r="5" fill="#1F4D3A"><title>{escape(p["saved_on"])}: {int(p["score"])}</title></circle>'
         for (x, y), p in zip(coords, points))
     labels = "".join(
-        f'<text x="{x:.1f}" y="{height - 12}" text-anchor="middle" font-size="12" fill="#6b645a">{escape(_short(p["saved_on"]))}</text>'
+        f'<text x="{x:.1f}" y="{height - 12}" text-anchor="middle" font-size="12" fill="#4D5A53">{escape(_short(p["saved_on"]))}</text>'
         for (x, _), p in zip(coords, points))
     return (f'<svg viewBox="0 0 {width} {height}" width="100%" role="img" '
             f'aria-label="Your saved scores over time">{grid}'
-            f'<polyline points="{line}" fill="none" stroke="#2f6b4f" stroke-width="3" stroke-linejoin="round"/>'
+            f'<polyline points="{line}" fill="none" stroke="#1F4D3A" stroke-width="3" stroke-linejoin="round"/>'
             f'{dots}{labels}</svg>')
 
 

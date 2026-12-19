@@ -101,7 +101,7 @@ def create_user(email: str):
 def momentum():
     return {
         "score": 100,
-        "level": "Builder",
+        "level": "Steadying",
         "streak": 1
     }
 
@@ -527,19 +527,19 @@ def calculate_healthscore(user_id: int):
     )
 
     if total_score < 250:
-        level = "Financially Vulnerable"
+        level = "Starting"
         next_step = "Build emergency savings"
 
     elif total_score < 500:
-        level = "Builder"
+        level = "Steadying"
         next_step = "Increase savings rate"
 
     elif total_score < 750:
-        level = "Momentum"
+        level = "Building"
         next_step = "Accelerate wealth building"
 
     else:
-        level = "Wealth Builder"
+        level = "Thriving"
         next_step = "Optimize long-term investing"
 
     db.close()
@@ -617,16 +617,16 @@ def complete_assessment(user_id: int):
     )
 
     if total_score < 250:
-        level = "Financially Vulnerable"
+        level = "Starting"
 
     elif total_score < 500:
-        level = "Builder"
+        level = "Steadying"
 
     elif total_score < 750:
-        level = "Momentum"
+        level = "Building"
 
     else:
-        level = "Wealth Builder"
+        level = "Thriving"
 
     latest = db.query(
         HealthScoreHistory

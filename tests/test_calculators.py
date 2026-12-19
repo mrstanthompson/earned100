@@ -75,7 +75,7 @@ class CalculatorPageTests(unittest.TestCase):
                      pages.debt_payoff_page(),
                      pages.debt_payoff_page({}, calc.compare_methods(debts, 100))):
             self.assertIn('href="/assessment"', html)
-            self.assertIn("not financial, tax or legal advice", html)
+            self.assertIn("not personalized investment, tax or legal advice", html)
         self.assertIn("$18,000", pages.emergency_fund_page({}, r))
 
     def test_user_text_is_escaped(self):

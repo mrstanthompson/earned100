@@ -26,13 +26,13 @@ class ScoringTests(unittest.TestCase):
     def test_best_answers_score_100(self):
         result = score_answers(BEST)
         self.assertEqual(result["score"], 100)
-        self.assertEqual(result["level"], "Wealth Builder")
+        self.assertEqual(result["level"], "Thriving")
         self.assertEqual(result["next_moves"], [])
 
     def test_worst_answers_score_low_and_get_three_moves(self):
         result = score_answers(WORST)
         self.assertLess(result["score"], 25)
-        self.assertEqual(result["level"], "Financially Vulnerable")
+        self.assertEqual(result["level"], "Starting")
         self.assertEqual(len(result["next_moves"]), 3)
 
     def test_debt_free_scores_higher_than_growing_debt(self):
@@ -60,7 +60,7 @@ class ScoringTests(unittest.TestCase):
     def test_level_thresholds(self):
         mid = score_answers(dict(WORST, savings="6m_plus", savings_rate="20_plus", debt_health="free"))
         self.assertEqual(mid["score"], 67)
-        self.assertEqual(mid["level"], "Momentum")
+        self.assertEqual(mid["level"], "Building")
 
     def test_unknown_or_missing_answer_is_rejected(self):
         with self.assertRaises(ValueError):
@@ -93,7 +93,7 @@ class PageTests(unittest.TestCase):
 
     def test_pages_render_with_disclaimer(self):
         for html in (home_page(), privacy_page(), assessment_page()):
-            self.assertIn("not financial, tax or legal advice", html)
+            self.assertIn("not personalized investment, tax or legal advice", html)
             self.assertTrue(html.startswith("<!DOCTYPE html>"))
 
 

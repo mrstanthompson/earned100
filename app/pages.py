@@ -16,51 +16,73 @@ DEFAULT_DESCRIPTION = (
 CONTACT_EMAIL = "hello@earned100.com"
 
 DISCLAIMER = (
-    "Earned100 is an educational tool, not financial, tax or legal advice. "
+    "Earned100 provides financial education and guidance, not personalized investment, tax or legal advice. "
     "For advice about your situation, talk with a qualified professional."
 )
 
 STYLE = """
-/* Warm, steady look: warm white, deep evergreen, honey accents. System fonts only,
-   so no visitor data goes to a font service. */
+/* Earned100 brand: Evergreen, Deep Pine, Honey, Mint and Cream, with
+   Fraunces for headings and Inter for text (Google Fonts). */
 :root {
-  --navy: #2e3b33; --blue: #3a6553; --green: #2f6b4f; --gold: #f0c674;
-  --ink: #2b2926; --muted: #6b645a; --line: #e6e1d8; --bg: #fbf9f5; --card: #ffffff;
-  --soft: #eef4ef; --shadow: 0 1px 2px rgba(60, 45, 25, .05), 0 6px 18px rgba(60, 45, 25, .05);
-  --serif: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+  --navy: #17261F; --blue: #1F4D3A; --green: #1F4D3A; --gold: #E3A83B; --honey-dark: #A86A12;
+  --ink: #17261F; --body: #2E3B34; --muted: #4D5A53; --line: #CFE6D6; --mint: #CFE6D6;
+  --bg: #FAF6EE; --card: #FFFFFF; --soft: #E6F1E9; --sand: #F1ECE0;
+  --shadow: 0 20px 50px rgba(31, 77, 58, .08);
+  --serif: Fraunces, Georgia, "Times New Roman", serif;
 }
 * { box-sizing: border-box; }
-body { margin: 0; font-family: "Avenir Next", "Segoe UI", -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif;
-  font-size: 17px; color: var(--ink); background: var(--bg); line-height: 1.65; }
-h1, h2, h3, legend, .brand, .big { font-family: var(--serif); font-weight: 700; letter-spacing: -.005em; }
+html { scroll-behavior: smooth; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+body { margin: 0; font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  font-size: 17px; color: var(--ink); background: var(--bg); line-height: 1.6; overflow-x: clip; }
+h1, h2, h3, legend, .brand, .big { font-family: var(--serif); font-weight: 600; letter-spacing: -.01em; }
+h1 { font-weight: 700; }
+:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; border-radius: 4px; }
 a { color: var(--blue); text-underline-offset: 3px; }
-a:hover { color: var(--green); }
-.wrap { max-width: 980px; margin: 0 auto; padding: 0 22px; }
-header.site { background: var(--card); border-bottom: 1px solid var(--line); }
-header.site .wrap { display: flex; align-items: center; justify-content: space-between; min-height: 68px; flex-wrap: wrap; gap: 6px 0; }
-.brand { font-size: 23px; color: var(--navy); text-decoration: none; }
-.brand span { color: var(--green); }
-nav a { margin-left: 18px; text-decoration: none; color: var(--muted); font-weight: 600; font-size: 15px; }
-nav a:hover { color: var(--green); }
-.hero { padding: 72px 0 44px; }
-.hero h1 { font-size: clamp(34px, 5vw, 52px); line-height: 1.12; margin: 0 0 18px; color: var(--navy); }
-.hero p.lead { font-size: 20px; color: var(--muted); max-width: 640px; margin: 0 0 30px; }
-.btn { display: inline-block; background: var(--green); color: #fff; padding: 14px 28px; border-radius: 12px;
-  font-weight: 700; text-decoration: none; border: 0; font-size: 17px; cursor: pointer;
-  box-shadow: 0 2px 0 rgba(0, 0, 0, .08); transition: background .15s ease; }
-.btn:hover { background: #275a42; color: #fff; }
-.btn.secondary { background: transparent; color: var(--green); border: 2px solid var(--green); box-shadow: none; }
+a:hover { color: var(--ink); }
+.wrap { max-width: 1180px; margin: 0 auto; padding: 0 24px; }
+header.site { background: var(--bg); }
+header.site .wrap { display: flex; align-items: center; justify-content: space-between; padding-top: 18px; padding-bottom: 18px; flex-wrap: wrap; gap: 14px; }
+.brand { display: flex; align-items: center; gap: 10px; font-size: 26px; font-weight: 700; color: var(--ink); text-decoration: none; }
+.brand span { font-family: Inter, sans-serif; color: var(--honey-dark); }
+nav { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 22px; }
+nav a { text-decoration: none; color: var(--green); font-weight: 500; font-size: 16px; }
+nav a.pill { background: var(--green); color: #fff; padding: 11px 20px; border-radius: 999px; font-weight: 600; }
+nav a.pill:hover { background: var(--ink); color: #fff; }
+nav a:hover { color: var(--ink); }
+.hero { padding: 48px 0 56px; }
+.hero h1 { font-size: clamp(40px, 6vw, 68px); line-height: 1.04; margin: 0 0 20px; color: var(--ink); letter-spacing: -.02em; }
+.hero p.lead { font-size: 20px; color: var(--body); max-width: 560px; margin: 0 0 28px; line-height: 1.55; }
+.lead { color: var(--body); }
+.btn { display: inline-block; background: var(--green); color: #fff; padding: 15px 26px; border-radius: 999px;
+  font-weight: 600; text-decoration: none; border: 0; font-size: 17px; cursor: pointer; font-family: inherit;
+  transition: background .15s ease; }
+.btn:hover { background: var(--ink); color: #fff; }
+.btn.secondary { background: var(--card); color: var(--green); border: 1.5px solid var(--mint); }
 .btn.secondary:hover { background: var(--soft); color: var(--green); }
 .note { color: var(--muted); font-size: 15px; }
-.grid { display: grid; gap: 20px; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); }
-.card { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 24px; box-shadow: var(--shadow); }
-.card h3 { margin: 0 0 6px; color: var(--navy); font-size: 21px; }
+.chip { display: inline-block; background: var(--soft); color: var(--green); font-weight: 600; font-size: 14px; padding: 8px 14px; border-radius: 999px; }
+.grid { display: grid; gap: 22px; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+.card { background: var(--card); border: 1px solid #ECE6D8; border-radius: 20px; padding: 26px; }
+.card h3 { margin: 0 0 6px; color: var(--ink); font-size: 22px; }
 section { padding: 30px 0; }
-section h2 { color: var(--navy); font-size: 30px; }
-.promise { background: var(--soft); border-radius: 22px; padding: 30px 28px; margin: 20px 0; }
+section h2 { color: var(--ink); font-size: clamp(28px, 4vw, 40px); margin: 0 0 16px; }
+.promise { background: var(--soft); border-radius: 24px; padding: 32px 30px; margin: 20px 0; }
 .promise h3 { color: var(--green); }
-.step-num { display: inline-block; width: 34px; height: 34px; border-radius: 50%; background: var(--gold);
-  color: var(--navy); text-align: center; line-height: 34px; font-weight: 800; margin-bottom: 10px; }
+.step-num { display: inline-block; width: 44px; height: 44px; border-radius: 50%; background: var(--green);
+  color: #fff; text-align: center; line-height: 44px; font-weight: 700; font-size: 18px; margin-bottom: 10px; }
+.step-num.honey { background: var(--gold); color: var(--ink); }
+.band { background: var(--card); margin: 0 calc(50% - 50vw); }
+.band > section { max-width: 1180px; margin: 0 auto; }
+.levels .lvl { border-radius: 18px; padding: 24px; }
+.levels .lvl b { display: block; font-family: var(--serif); font-size: 26px; }
+.levels .lvl .range { font-size: 15px; font-weight: 600; color: var(--muted); }
+.hero-row { display: flex; flex-wrap: wrap; align-items: center; gap: 48px; }
+.hero-row > div { flex: 1 1 420px; }
+.score-card { background: #fff; border-radius: 28px; padding: 32px; max-width: 420px; margin: 0 auto; box-shadow: var(--shadow); }
+.score-card .next { background: var(--bg); border-radius: 16px; padding: 16px 18px; margin: 18px 0; line-height: 1.5; }
+.score-card .ticks { display: flex; gap: 6px; }
+.score-card .ticks div { flex: 1; height: 8px; border-radius: 4px; }
 fieldset { border: 1px solid var(--line); border-radius: 18px; background: var(--card); padding: 18px 22px; margin: 0 0 18px; }
 legend { font-weight: 700; color: var(--navy); padding: 0 6px; }
 .q { margin: 4px 0 12px; }
@@ -82,7 +104,7 @@ legend { font-weight: 700; color: var(--navy); padding: 0 6px; }
 .cat-row { margin-bottom: 14px; }
 .cat-row .top { display: flex; justify-content: space-between; font-weight: 600; }
 .move { display: flex; gap: 14px; align-items: flex-start; }
-.move .pts { flex: none; background: var(--gold); color: #4a3210; font-weight: 800; border-radius: 10px; padding: 8px 10px; min-width: 64px; text-align: center; }
+.move .pts { flex: none; background: var(--gold); color: var(--ink); font-weight: 800; border-radius: 10px; padding: 8px 10px; min-width: 64px; text-align: center; }
 .error { background: #fbefe6; border: 1px solid #ecc6ad; color: #6d3418; padding: 12px 16px; border-radius: 10px; }
 .field { margin: 0 0 14px; }
 .field label { display:block; font-weight:600; margin-bottom:4px; }
@@ -90,10 +112,13 @@ legend { font-weight: 700; color: var(--navy); padding: 0 6px; }
 table.debts { width:100%; border-collapse:collapse; }
 table.debts th, table.debts td { text-align:left; padding:6px; }
 table.debts input { max-width:none; }
-.big { font-size:40px; font-weight:800; color:var(--navy); margin:0; }
+.big { font-size:40px; font-weight:700; color:var(--ink); margin:0; }
 .compare { width:100%; border-collapse:collapse; }
 .compare th, .compare td { text-align:left; padding:10px; border-bottom:1px solid var(--line); }
-footer.site { border-top: 1px solid var(--line); margin-top: 48px; padding: 28px 0; background: var(--card); color: var(--muted); font-size: 14px; }
+footer.site { margin-top: 56px; padding: 40px 0; background: var(--ink); color: var(--mint); font-size: 15px; }
+footer.site a { color: #FAF6EE; }
+footer.site .wordmark { font-family: var(--serif); font-size: 22px; font-weight: 700; color: #FAF6EE; }
+footer.site .wordmark span { font-family: Inter, sans-serif; color: var(--gold); }
 """
 
 
@@ -105,19 +130,23 @@ def layout(title, body, description=DEFAULT_DESCRIPTION):
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{escape(title)}</title>
 <meta name="description" content="{escape(description)}">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>{STYLE}</style>
 </head>
 <body>
 <header class="site"><div class="wrap">
-  <a class="brand" href="/">Earned<span>100</span>&trade;</a>
-  <nav><a href="/assessment">Assessment</a><a href="/calculators">Calculators</a><a href="/wins">Wins</a><a href="/privacy">Privacy</a><a href="/account">Account</a></nav>
+  <a class="brand" href="/"><svg width="40" height="40" viewBox="0 0 120 120" aria-hidden="true"><path d="M31.72 88.28 A40 40 0 1 1 88.28 88.28" fill="none" stroke="#CFE6D6" stroke-width="12" stroke-linecap="round"></path><path d="M31.72 88.28 A40 40 0 1 1 100 60" fill="none" stroke="#1F4D3A" stroke-width="12" stroke-linecap="round"></path><path d="M101 56 C99 44 105 36 117 32 C119 44 113 54 101 56 Z" fill="#E3A83B"></path><path d="M44 74 H54 V64 H64 V54 H74" fill="none" stroke="#1F4D3A" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"></path></svg><span style="font-family:var(--serif);color:var(--ink)">Earned<span>100</span></span></a>
+  <nav aria-label="Main"><a href="/calculators">Calculators</a><a href="/wins">Wins</a><a href="/account">Account</a><a class="pill" href="/assessment">Get your score</a></nav>
 </div></header>
 <main class="wrap">
 {body}
 </main>
 <footer class="site"><div class="wrap">
+  <p class="wordmark">Earned<span>100</span></p>
   <p>{escape(DISCLAIMER)}</p>
-  <p>A Thompson2 Company &middot; <a href="/privacy">Privacy</a> &middot; Contact: <a href="mailto:{CONTACT_EMAIL}">{CONTACT_EMAIL}</a></p>
+  <p>&copy; 2026 Thompson2 &middot; <a href="/privacy">Privacy</a> &middot; <a href="/community-rules">Community rules</a> &middot; Contact: <a href="mailto:{CONTACT_EMAIL}">{CONTACT_EMAIL}</a></p>
 </div></footer>
 </body>
 </html>"""
@@ -129,63 +158,84 @@ def home_page():
         f"<p><strong>Up to {c.max_points} points</strong></p></div>"
         for c in CATEGORIES
     )
+    shades = [("#F1ECE0", "var(--muted)", ""), ("#E6F1E9", "var(--muted)", ""),
+              ("#CFE6D6", "var(--body)", ""), ("#1F4D3A", "#CFE6D6", "color:#FAF6EE;")]
+    ordered = sorted(LEVELS)
     levels = "".join(
-        f'<div class="card"><h3>{escape(name)}</h3><p class="note">{minimum}+ points</p><p>{escape(meaning)}</p></div>'
-        for minimum, name, meaning in reversed(LEVELS)
+        f'<div class="lvl" style="background:{bg};{fg}"><span class="range" style="color:{rc}">'
+        f'{lo}&ndash;{(ordered[i + 1][0] - 1) if i + 1 < len(ordered) else 100}</span>'
+        f'<b>{escape(name)}</b><span>{escape(meaning)}</span></div>'
+        for i, ((lo, name, meaning), (bg, rc, fg)) in enumerate(zip(ordered, shades))
     )
     body = f"""
-<section class="hero">
-  <h1>Steady steps toward a stronger financial life.</h1>
-  <p class="lead">Wherever you're starting from, you belong here. Answer six honest questions, get your
-  Earned100 Score out of 100, and see the three steps that will help you most right now.</p>
-  <a class="btn" href="/assessment">Get my free score</a>
-  <p class="note">About 2 minutes. Free, no sign-up, no bank logins, and your answers aren't saved.</p>
-</section>
-
-<section class="promise">
-  <h2>Our promise to you</h2>
-  <div class="grid">
-    <div><h3>Honest</h3><p>Everyone answers the same six questions and earns points the same way. The points are shown below, with nothing hidden.</p></div>
-    <div><h3>Private</h3><p>We never ask for bank logins or account numbers, and your assessment answers aren't stored.</p></div>
-    <div><h3>No judgment</h3><p>Every score is a starting point. We'll show you the next step, then cheer you on as you take it.</p></div>
+<section class="hero hero-row">
+  <div>
+    <p><span class="chip">Financial wellness for every walk of life</span></p>
+    <h1>Know where you stand. Grow from there.</h1>
+    <p class="lead">Earned100 gives you a simple score from 0 to 100 for your financial health, then guides you,
+    gently and one small step at a time, toward real security. No judgment, no jargon.</p>
+    <p><a class="btn" href="/assessment">Get your free score</a>
+    <a class="btn secondary" href="#how">See how it works</a></p>
+    <p class="note">About 2 minutes. Free, no sign-up, no bank logins, and your answers aren't saved.</p>
+  </div>
+  <div>
+    <div class="score-card">
+      <div style="display:flex;align-items:center;gap:20px">
+        <svg width="120" height="120" viewBox="0 0 120 120" role="img" aria-label="Example score of 62"><path d="M31.72 88.28 A40 40 0 1 1 88.28 88.28" fill="none" stroke="#CFE6D6" stroke-width="12" stroke-linecap="round"></path><path d="M31.72 88.28 A40 40 0 0 1 81.2 26.1" fill="none" stroke="#1F4D3A" stroke-width="12" stroke-linecap="round"></path><text x="60" y="68" text-anchor="middle" font-family="Inter, sans-serif" font-size="26" font-weight="700" fill="#17261F">62</text></svg>
+        <div><span class="note">Example level</span><br><b style="font-family:var(--serif);font-size:30px">Building</b></div>
+      </div>
+      <div class="next"><b>Your next small step</b><br>Set aside a little each payday toward a starter emergency fund.</div>
+      <div class="ticks" aria-hidden="true"><div style="background:#1F4D3A"></div><div style="background:#1F4D3A"></div><div style="background:#E3A83B"></div><div style="background:#CFE6D6"></div></div>
+    </div>
   </div>
 </section>
 
-<section>
+<div class="band" id="how"><section style="padding:72px 24px">
   <h2>How it works</h2>
   <div class="grid">
-    <div class="card"><div class="step-num">1</div><h3>Answer six questions</h3><p>Savings, cash flow, debt, habits, credit and investing.</p></div>
-    <div class="card"><div class="step-num">2</div><h3>See your score</h3><p>A score out of 100, with points for each part of your finances.</p></div>
-    <div class="card"><div class="step-num">3</div><h3>Take the next step</h3><p>Start with the three steps worth the most points, then check in each month to see how far you've come.</p></div>
+    <div class="card" style="background:var(--bg);border:0"><div class="step-num">1</div><h3>Take a quick check-in</h3><p>Answer six plain-language questions about saving, spending, debt and the cushion you have for surprises.</p></div>
+    <div class="card" style="background:var(--bg);border:0"><div class="step-num">2</div><h3>See your score and level</h3><p>Get a score from 0 to 100 and a level that shows where you are today, without shame about where you started.</p></div>
+    <div class="card" style="background:var(--bg);border:0"><div class="step-num honey">3</div><h3>Take the next small step</h3><p>Start with the steps worth the most points, check in each week, and watch your score rise as you earn your next level.</p></div>
   </div>
+</section></div>
+
+<section id="levels" style="padding:72px 0">
+  <h2>Every level, earned</h2>
+  <p class="lead" style="max-width:640px">Levels describe momentum, not worth. Wherever you land, there's a clear and gentle way forward.</p>
+  <div class="grid levels" style="grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px">{levels}</div>
 </section>
 
-<section>
+<div class="band"><section style="padding:72px 24px">
   <h2>Free money calculators</h2>
   <div class="grid">
     <div class="card"><h3>Emergency fund calculator</h3><p>How much to save for 3 or 6 months of essentials, and when you'll get there.</p><p><a href="/calculators/emergency-fund">Open the calculator</a></p></div>
     <div class="card"><h3>Debt payoff planner</h3><p>Compare avalanche and snowball, and see your debt-free date.</p><p><a href="/calculators/debt-payoff">Open the planner</a></p></div>
     <div class="card"><h3>Budget builder</h3><p>Split your pay into needs, wants and savings, and see how you compare.</p><p><a href="/calculators/budget">Build my budget</a></p></div>
   </div>
-</section>
+</section></div>
 
-<section>
+<section style="padding:72px 0">
   <h2>What your score measures</h2>
   <div class="grid">{pillars}</div>
 </section>
 
-<section>
-  <h2>The four levels</h2>
-  <div class="grid">{levels}</div>
+<section class="promise">
+  <h2>Our promise to you</h2>
+  <div class="grid">
+    <div><h3>Honest</h3><p>Everyone answers the same six questions and earns points the same way, with nothing hidden.</p></div>
+    <div><h3>Private</h3><p>We never ask for bank logins or account numbers, and your assessment answers aren't stored.</p></div>
+    <div><h3>No judgment</h3><p>Every score is a starting point. We'll show you the next step, then cheer you on as you take it.</p></div>
+  </div>
 </section>
 
-<section class="center">
-  <h2>Ready to find your starting point?</h2>
-  <p class="note">Small, steady steps add up. We'll be here for each one.</p>
-  <a class="btn" href="/assessment">Take the assessment</a>
+<section class="center" style="padding:72px 0">
+  <h2>Start where you are.</h2>
+  <p class="lead">Small, steady steps add up. We'll be here for each one.</p>
+  <p><a class="btn" href="/assessment">Get your free score</a></p>
 </section>
 """
-    return layout("Earned100: your financial health score out of 100", body)
+    return layout("Earned100: Know where you stand. Grow from there.", body,
+                  "Earned100 gives you a simple 0 to 100 score for your financial health and gentle, step-by-step guidance toward real security.")
 
 
 def assessment_page(error=None, previous=None):
@@ -376,8 +426,10 @@ def privacy_page():
     <li>Earned100 has no private messages and no profiles, and posts can't include contact details, usernames, links or where someone lives or goes to school.</li>
     <li>If you're under 18, please talk with a parent or guardian before you post. A parent can ask us to delete their teen's account or posts.</li>
   </ul>
+  <h2>Fonts</h2>
+  <p>Our pages load the Fraunces and Inter fonts from Google Fonts, so your browser connects to Google to get them. Google receives your device's IP address and browser details, as with any website, but never your answers, score or account details.</p>
   <h2>Not advice</h2>
-  <p>Earned100 is an educational tool. Your score and suggested steps are general guidance, not financial, tax or legal advice.</p>
+  <p>Earned100 is an educational tool. Your score and suggested steps are general guidance, not personalized investment, tax or legal advice.</p>
   <h2>Questions</h2>
   <p>If you have a question about privacy, or want us to remove your email from the reminder list, write to <a href="mailto:{CONTACT_EMAIL}">{CONTACT_EMAIL}</a>.</p>
 </section>
