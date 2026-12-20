@@ -147,7 +147,7 @@ def layout(title, body, description=DEFAULT_DESCRIPTION):
 <footer class="site"><div class="wrap">
   <p class="wordmark">Earned<span>100</span></p>
   <p>{escape(DISCLAIMER)}</p>
-  <p>&copy; 2026 Thompson2 &middot; <a href="/privacy">Privacy</a> &middot; <a href="/community-rules">Community rules</a> &middot; Contact: <a href="mailto:{CONTACT_EMAIL}">{CONTACT_EMAIL}</a></p>
+  <p>&copy; 2026 Thompson2 &middot; <a href="/privacy">Privacy</a> &middot; <a href="/community-rules">Community rules</a> &middot; <a href="/first-aid">Money first aid</a> &middot; Contact: <a href="mailto:{CONTACT_EMAIL}">{CONTACT_EMAIL}</a></p>
 </div></footer>
 </body>
 </html>"""
@@ -213,6 +213,7 @@ def home_page():
     <div class="card"><h3>Debt payoff planner</h3><p>Compare avalanche and snowball, and see your debt-free date.</p><p><a href="/calculators/debt-payoff">Open the planner</a></p></div>
     <div class="card"><h3>Budget builder</h3><p>Split your pay into needs, wants and savings, and see how you compare.</p><p><a href="/calculators/budget">Build my budget</a></p></div>
   </div>
+  <p class="note" style="margin-top:22px">Going through a hard money moment right now? <a href="/first-aid">Start with money first aid</a>.</p>
 </section></div>
 
 <section style="padding:72px 0">
@@ -323,7 +324,7 @@ def results_page(result, signup=False, save=None, answers=None):
   <p id="change" class="note"></p>
 </section>
 
-<section>{moves_html}</section>
+<section>{moves_html}<p class="note">Going through a hard money moment right now? <a href="/first-aid">Start with money first aid</a>.</p></section>
 
 <section>
   <h2>Your score by area</h2>
@@ -875,6 +876,120 @@ def community_rules_page():
 </section>
 """
     return layout("Earned100 community rules", body)
+
+
+# ---- Money first aid -------------------------------------------------------
+# A public page with calm steps for hard moments and free help from official
+# and nonprofit sources. It has no form and saves nothing.
+
+FIRST_AID_HELP = [
+    ("211", "https://211.org/",
+     "Dial 211 to reach a local, confidential helpline that connects you with help for rent, food, utilities and more."),
+    ("Nonprofit credit counseling", "https://nfcc.org/free-counseling",
+     "NFCC-certified counselors review your budget with you and help you make a plan, whatever your income."),
+    ("USA.gov financial hardship help", "https://www.usa.gov/financial-hardship",
+     "The government's guide to unemployment benefits, food help, rent and housing help, and help with utility bills."),
+    ("Consumer Financial Protection Bureau", "https://www.consumerfinance.gov/complaint/",
+     "If a lender, debt collector or bank won't fix a problem, you can submit a complaint to this federal agency."),
+    ("ReportFraud.ftc.gov", "https://reportfraud.ftc.gov/",
+     "Report a scam or fraud to the Federal Trade Commission."),
+    ("988 Suicide &amp; Crisis Lifeline", "https://988lifeline.org/get-help/",
+     "If money stress feels like too much, call or text 988 to talk with someone. It's free."),
+]
+
+FIRST_AID_SITUATIONS = [
+    ("job", "I lost my job or my income dropped", [
+        "Apply for unemployment benefits right away, in the state where you worked. "
+        '<a href="https://www.usa.gov/unemployment-benefits">USA.gov shows how to find your state\'s office</a>.',
+        "List your essentials: housing, utilities, food, getting to work, insurance and the minimum on each debt. Pause everything else for now.",
+        "Look into health coverage early if your job provided it.",
+        "Call your landlord and lenders before a payment is due, and ask about hardship plans or lower payments.",
+        'See how long your savings will last with the <a href="/calculators/emergency-fund">emergency fund calculator</a>.',
+    ]),
+    ("bill", "A surprise bill just hit", [
+        "Take a breath. Most bills don't need to be paid the day they arrive.",
+        "Check it carefully. Ask for an itemized bill and question anything that looks wrong.",
+        "For a medical bill, ask whether the provider has a financial assistance program.",
+        "Ask for a payment plan you can afford, and get it in writing.",
+        "Try to avoid payday loans and high-interest cards while a payment plan is still possible.",
+    ]),
+    ("behind", "I'm falling behind on bills", [
+        "Write down everything you owe, with the amount and the due date.",
+        "Pay first what keeps you safe: housing, utilities, food, getting to work and insurance.",
+        "Call each company before you miss a payment. Ask about hardship programs, lower payments or a new due date.",
+        "Talk with a nonprofit credit counselor for a free plan.",
+        'When things are steadier, make a plan with the <a href="/calculators/debt-payoff">debt payoff planner</a>.',
+    ]),
+    ("scam", "I think I've been scammed", [
+        "Stop sending money, and never share a code someone texts or emails you.",
+        "Call your bank or card company at the number on the back of your card or on its official website.",
+        'Report it at <a href="https://reportfraud.ftc.gov/">ReportFraud.ftc.gov</a>.',
+        "Change your passwords and turn on two-step sign-in for your email and bank.",
+    ]),
+]
+
+
+def first_aid_page():
+    situations = "".join(
+        f'<div class="card" id="{slug}"><h3>{escape(title)}</h3><ol>'
+        + "".join(f"<li>{step}</li>" for step in steps)
+        + "</ol></div>"
+        for slug, title, steps in FIRST_AID_SITUATIONS
+    )
+    jump = " &middot; ".join(
+        f'<a href="#{slug}">{escape(title)}</a>' for slug, title, _ in FIRST_AID_SITUATIONS
+    )
+    helpers = "".join(
+        f'<div class="card"><h3><a href="{url}" rel="noopener">{name}</a></h3><p>{text}</p></div>'
+        for name, url, text in FIRST_AID_HELP
+    )
+    body = f"""
+<section class="hero" style="padding-bottom:24px">
+  <p><span class="chip">Money first aid</span></p>
+  <h1>Hard money moment? Start here.</h1>
+  <p class="lead">A lost job, a surprise bill or a scam can shake anyone. These calm, simple steps help you
+  steady things first, then find free help you can trust.</p>
+  <p class="note">Nothing on this page is saved, and you don't need to sign in.</p>
+  <p class="note">Jump to: {jump}</p>
+</section>
+
+<section class="promise">
+  <h2>First, three steady steps</h2>
+  <div class="grid">
+    <div><div class="step-num">1</div><h3>Pause</h3><p>Take a breath before you pay, sign or borrow anything. A day to think rarely costs you.</p></div>
+    <div><div class="step-num">2</div><h3>Protect the essentials</h3><p>Keep a roof over your head, the lights on, food on the table and a way to get to work.</p></div>
+    <div><div class="step-num honey">3</div><h3>Reach out early</h3><p>Call the people you owe before you miss a payment. Many have hardship plans they don't advertise.</p></div>
+  </div>
+</section>
+
+<section>
+  <h2>What's happening?</h2>
+  <div class="grid">{situations}</div>
+</section>
+
+<div class="band"><section style="padding:56px 24px">
+  <h2>Free help you can trust</h2>
+  <p class="lead" style="max-width:640px">These are government and nonprofit services. Earned100 isn't connected to them and gets nothing for sending you there.</p>
+  <div class="grid">{helpers}</div>
+</section></div>
+
+<section class="card">
+  <h2>Watch out for "too good to be true"</h2>
+  <ul>
+    <li>Be careful with anyone who wants a big fee before doing any work, or promises to make your debt disappear.</li>
+    <li>Be careful with anyone who tells you to stop talking to the people you owe.</li>
+    <li>Real help won't rush you, ask for gift cards or ask for your passwords.</li>
+  </ul>
+</section>
+
+<section class="center" style="padding:56px 0">
+  <h2>When things feel steadier</h2>
+  <p class="lead">Your score shows where you stand today and the next small step worth the most.</p>
+  <p><a class="btn" href="/assessment">Get your free score</a></p>
+</section>
+"""
+    return layout("Money first aid | Earned100", body,
+                  "Calm steps for a lost job, a surprise bill, falling behind or a scam, plus free help from trusted government and nonprofit services.")
 
 
 def wins_page(posts, signed_in=False):

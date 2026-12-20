@@ -111,6 +111,10 @@ Signed-in members set private goals at `/my-goals` (emergency fund, pay off a de
 
 `/calculators/budget` splits monthly take-home pay with the 50/30/20 guide (needs, wants, savings). If a visitor also enters what they spend now, it shows each share against the guide, what's left over or overspent, and a few warm notes. Nothing is saved, and no sign-in is needed (`calculators.budget_plan`).
 
+## Money first aid
+
+`/first-aid` is a public page with calm steps for four hard moments: a lost job, a surprise bill, falling behind on bills and a scam. It links only to free government and nonprofit help (211, NFCC nonprofit credit counseling, USA.gov financial hardship help, the CFPB complaint page, ReportFraud.ftc.gov and the 988 Lifeline). It has no form and saves nothing. The footer, the home page and the results page link to it.
+
 ## Brand
 
 Colors: Evergreen #1F4D3A, Deep Pine #17261F, Honey #E3A83B, Mint #CFE6D6, Cream #FAF6EE, Honey dark #A86A12. Fonts: Fraunces for headings and Inter for text, loaded from Google Fonts (the Privacy page says so). The growth-ring logo is inline SVG in `pages.layout`. Levels: Starting 0–24, Steadying 25–49, Building 50–74, Thriving 75–100.
