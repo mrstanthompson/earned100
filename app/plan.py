@@ -120,7 +120,7 @@ KEEP_GOING = [
     ("Look at your automatic transfers and make sure each one still fits.", None, None),
     ("Check that the beneficiaries on your accounts are up to date.", None, None),
     ("Pull your free credit reports at AnnualCreditReport.com and look for anything you don't recognize.", "https://www.annualcreditreport.com/", "Go to AnnualCreditReport.com"),
-    ("Turn on two-step sign-in for your email and your bank.", None, None),
+    ("Take the protection checkup and finish one step from it.", "/protect", "Open the protection checkup"),
     ("Write down where your important accounts are, so someone you trust could find them in an emergency.", None, None),
     ("Review your insurance and make sure it still fits your life.", None, None),
     ("Share one habit that's working for you on the wins wall.", "/wins", "See the wins wall"),

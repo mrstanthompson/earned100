@@ -1770,6 +1770,11 @@ def first_aid():
 # The plan is rebuilt from the answers each time and never stored on the
 # server; the plan and its ticks live only in the visitor's browser.
 
+@app.get("/protect", response_class=HTMLResponse)
+def protection_checkup():
+    return pages.protect_page()
+
+
 @app.get("/plan", response_class=HTMLResponse)
 def plan_saved():
     return pages.plan_page()
