@@ -111,6 +111,10 @@ Signed-in members set private goals at `/my-goals` (emergency fund, pay off a de
 
 `/calculators/budget` splits monthly take-home pay with the 50/30/20 guide (needs, wants, savings). If a visitor also enters what they spend now, it shows each share against the guide, what's left over or overspent, and a few warm notes. Nothing is saved, and no sign-in is needed (`calculators.budget_plan`).
 
+## 30-day action plan
+
+On the results page, **Make my 30-day plan** sends the six answers to `POST /plan`. `app/plan.py` rebuilds the score and makes one small step a day for 30 days: areas with the most points still to earn come first, steps rotate between areas, days 7, 14, 21 and 28 are weekly check-ins, and day 30 is a retake. People near the top get "keep going" steps and a few rest days instead of repeats. The answers are never stored on the server. The plan and the ticked steps are kept only in the visitor's browser (localStorage), and `GET /plan` (the **My plan** link) shows the saved plan again.
+
 ## Money first aid
 
 `/first-aid` is a public page with calm steps for four hard moments: a lost job, a surprise bill, falling behind on bills and a scam. It links only to free government and nonprofit help (211, NFCC nonprofit credit counseling, USA.gov financial hardship help, the CFPB complaint page, ReportFraud.ftc.gov and the 988 Lifeline). It has no form and saves nothing. The footer, the home page and the results page link to it.

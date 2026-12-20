@@ -4,6 +4,7 @@ Plain Python with no dependencies, so the pages can be tested on their own.
 All dynamic text is escaped.
 """
 
+import json
 from html import escape
 
 from app.scoring import CATEGORIES, LEVELS
@@ -139,7 +140,7 @@ def layout(title, body, description=DEFAULT_DESCRIPTION):
 <body>
 <header class="site"><div class="wrap">
   <a class="brand" href="/"><svg width="80" height="40" viewBox="6 26 108 54" aria-hidden="true"><circle cx="30" cy="50" r="15" fill="none" stroke="#1F4D3A" stroke-width="8"></circle><circle cx="54" cy="50" r="15" fill="none" stroke="#1F4D3A" stroke-width="8"></circle><path d="M69 50 H108" stroke="#1F4D3A" stroke-width="9" stroke-linecap="round"></path><rect x="78" y="54" width="6" height="6" rx="2" fill="#B9D8C3"></rect><rect x="86" y="54" width="6" height="11" rx="2" fill="#7FB394"></rect><rect x="94" y="54" width="6" height="16" rx="2" fill="#1F4D3A"></rect><rect x="102" y="54" width="6" height="21" rx="2" fill="#E3A83B"></rect></svg><span style="font-family:var(--serif);color:var(--ink)">Earned<span>100</span></span></a>
-  <nav aria-label="Main"><a href="/calculators">Calculators</a><a href="/wins">Wins</a><a href="/account">Account</a><a class="pill" href="/assessment">Get your score</a></nav>
+  <nav aria-label="Main"><a href="/plan">My plan</a><a href="/calculators">Calculators</a><a href="/wins">Wins</a><a href="/account">Account</a><a class="pill" href="/assessment">Get your score</a></nav>
 </div></header>
 <main class="wrap">
 {body}
@@ -326,6 +327,8 @@ def results_page(result, signup=False, save=None, answers=None):
 
 <section>{moves_html}<p class="note">Going through a hard money moment right now? <a href="/first-aid">Start with money first aid</a>.</p></section>
 
+{_plan_box(answers)}
+
 <section>
   <h2>Your score by area</h2>
   <div class="card">{rows}</div>
@@ -384,6 +387,7 @@ def privacy_page():
     <li>Your answers are sent to our server only to calculate your score, and they aren't saved there. If you choose to save your score to an account, we keep only the score and points, as explained below.</li>
     <li>We never ask for bank logins, account numbers or your Social Security number.</li>
     <li>Your score history is kept only in your own browser. You can clear it any time from the results page.</li>
+    <li>Your 30-day plan and the steps you tick are kept only in your own browser. You can clear them any time from the plan page.</li>
     <li>Any information saved on our servers can be read only by Earned100's owner, never by other visitors.</li>
   </ul>
   <h2>Monthly reminders</h2>
@@ -990,6 +994,154 @@ def first_aid_page():
 """
     return layout("Money first aid | Earned100", body,
                   "Calm steps for a lost job, a surprise bill, falling behind or a scam, plus free help from trusted government and nonprofit services.")
+
+
+# ---- 30-day action plan ----------------------------------------------------
+# The plan is rebuilt from the answers on the server and never stored there.
+# Ticks and the plan itself are kept only in this browser (localStorage).
+
+PLAN_STYLE = """
+.plan-day { display:flex; gap:14px; align-items:flex-start; padding:16px 18px; border:1px solid #ECE6D8;
+  border-radius:16px; background:var(--card); margin:0 0 10px; }
+.plan-day input { width:22px; height:22px; margin-top:4px; flex:none; accent-color:var(--green); }
+.plan-day .num { flex:none; min-width:58px; font-weight:700; color:var(--green); }
+.plan-day .area { display:block; font-size:13px; font-weight:600; color:var(--muted); text-transform:uppercase; letter-spacing:.04em; }
+.plan-day.today { border:2px solid var(--gold); }
+.plan-day.done p { color:var(--muted); text-decoration:line-through; }
+.plan-day p { margin:0; }
+.plan-week { margin:26px 0 10px; font-family:var(--serif); font-size:22px; }
+"""
+
+_SAFE_OUTSIDE_LINKS = ("https://www.annualcreditreport.com/",)
+
+PLAN_SCRIPT = """
+<script>
+(function () {
+  var KEY = "earned100.plan.v1";
+  var SAFE = %(safe)s;
+  function safeLink(href) {
+    if (typeof href !== "string") return null;
+    if (href.charAt(0) === "/" && href.charAt(1) !== "/") return href;
+    return SAFE.indexOf(href) >= 0 ? href : null;
+  }
+  function load() { try { return JSON.parse(localStorage.getItem(KEY) || "null"); } catch (e) { return null; } }
+  function store(p) { try { localStorage.setItem(KEY, JSON.stringify(p)); } catch (e) {} }
+  var fresh = %(fresh)s;
+  var plan = fresh || load();
+  var box = document.getElementById("plan");
+  var empty = document.getElementById("plan-empty");
+  if (!plan || !plan.days || !plan.days.length) { if (empty) empty.hidden = false; return; }
+  if (fresh) { fresh.started = new Date().toISOString().slice(0, 10); fresh.done = []; store(fresh); }
+  var start = new Date(plan.started + "T00:00:00");
+  var today = Math.floor((new Date() - start) / 86400000) + 1;
+  document.getElementById("plan-score").textContent = plan.score;
+  document.getElementById("plan-level").textContent = plan.level;
+  document.getElementById("plan-today").textContent =
+    today > 30 ? "Your 30 days are up. Retake your score and make a new plan." :
+    "Today is day " + Math.max(1, today) + " of 30.";
+  var done = plan.done || [];
+  function count() {
+    document.getElementById("plan-count").textContent = done.length + " of 30 steps done";
+    document.getElementById("plan-bar").style.width = Math.round(100 * done.length / 30) + "%%";
+  }
+  plan.days.forEach(function (d) {
+    if ((d.day - 1) %% 7 === 0) {
+      var h = document.createElement("h3"); h.className = "plan-week";
+      h.textContent = "Week " + (Math.floor((d.day - 1) / 7) + 1); box.appendChild(h);
+    }
+    var row = document.createElement("label"); row.className = "plan-day";
+    if (d.day === today) row.className += " today";
+    var cb = document.createElement("input"); cb.type = "checkbox";
+    cb.checked = done.indexOf(d.day) >= 0; if (cb.checked) row.className += " done";
+    var num = document.createElement("span"); num.className = "num"; num.textContent = "Day " + d.day;
+    var body = document.createElement("span");
+    var area = document.createElement("span"); area.className = "area"; area.textContent = d.area;
+    var p = document.createElement("p"); p.textContent = d.text;
+    body.appendChild(area); body.appendChild(p);
+    var href = safeLink(d.link);
+    if (href && d.link_text) {
+      var a = document.createElement("a"); a.href = href; a.textContent = d.link_text;
+      var lp = document.createElement("p"); lp.appendChild(a); body.appendChild(lp);
+    }
+    cb.addEventListener("change", function () {
+      done = done.filter(function (n) { return n !== d.day; });
+      if (cb.checked) done.push(d.day);
+      row.classList.toggle("done", cb.checked);
+      plan.done = done; store(plan); count();
+    });
+    row.appendChild(cb); row.appendChild(num); row.appendChild(body); box.appendChild(row);
+  });
+  document.getElementById("plan-head").hidden = false;
+  count();
+  document.getElementById("plan-clear").addEventListener("click", function () {
+    try { localStorage.removeItem(KEY); } catch (e) {}
+    box.innerHTML = ""; document.getElementById("plan-head").hidden = true;
+    if (empty) empty.hidden = false;
+  });
+})();
+</script>
+"""
+
+
+def _plan_json(result, days):
+    """The plan as JSON that is safe to put inside a script tag."""
+    data = {"score": int(result["score"]), "level": result["level"], "days": days}
+    return (json.dumps(data).replace("<", "\\u003c").replace(">", "\\u003e")
+            .replace("&", "\\u0026"))
+
+
+def plan_page(result=None, days=None):
+    """With result and days: a new plan from the assessment.
+    Without them: the plan saved in this browser, if there is one."""
+    fresh = _plan_json(result, days) if days else "null"
+    script = PLAN_SCRIPT % {"fresh": fresh, "safe": json.dumps(list(_SAFE_OUTSIDE_LINKS))}
+    body = f"""
+<style>{PLAN_STYLE}</style>
+<section class="hero" style="padding-bottom:12px">
+  <p><span class="chip">Your 30-day plan</span></p>
+  <h1>One small step a day.</h1>
+  <p class="lead">Your plan starts with the areas worth the most points for you, and mixes in a short check-in each week.
+  Tick each step as you go.</p>
+  <p class="note">Your plan and your ticks are kept only in this browser, on this device. We don't store your answers.</p>
+</section>
+
+<section id="plan-head" hidden>
+  <div class="card" style="display:flex;flex-wrap:wrap;gap:24px;align-items:center">
+    <div><span class="note">Score when you started</span><br><b class="big" id="plan-score"></b></div>
+    <div><span class="note">Level</span><br><b style="font-family:var(--serif);font-size:26px" id="plan-level"></b></div>
+    <div style="flex:1 1 240px"><p id="plan-today" style="margin:0 0 6px;font-weight:600"></p>
+      <div class="bar"><span id="plan-bar" style="width:0"></span></div><p class="note" id="plan-count" style="margin:4px 0 0"></p></div>
+  </div>
+  <div id="plan"></div>
+  <p><a class="btn" href="/assessment">Retake my score</a>
+  <button class="btn secondary" type="button" id="plan-clear">Clear this plan from my browser</button></p>
+</section>
+
+<section id="plan-empty" class="promise" hidden>
+  <h2>No plan here yet</h2>
+  <p>Take the free 2-minute assessment, then press Make my 30-day plan on your results.</p>
+  <p><a class="btn" href="/assessment">Get your free score</a></p>
+</section>
+
+<noscript><p class="error">Your plan needs JavaScript turned on, so it can be kept in your browser.</p></noscript>
+{script}
+"""
+    return layout("Your 30-day plan | Earned100", body,
+                  "A free 30-day plan of small daily money steps, built from your Earned100 score.")
+
+
+def _plan_box(answers):
+    if not answers:
+        return ""
+    hidden = "".join(f'<input type="hidden" name="{escape(k)}" value="{escape(v)}">'
+                     for k, v in answers.items())
+    return f"""
+<section class="card">
+  <h2>Turn this into a 30-day plan</h2>
+  <p>Get one small step a day, starting with the areas worth the most points for you. Your plan is kept only in this browser.</p>
+  <form action="/plan" method="post">{hidden}<button class="btn" type="submit">Make my 30-day plan</button></form>
+</section>
+"""
 
 
 def wins_page(posts, signed_in=False):
