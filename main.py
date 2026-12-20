@@ -1760,6 +1760,11 @@ def community_rules():
     return pages.community_rules_page()
 
 
+@app.get("/first-aid", response_class=HTMLResponse)
+def first_aid():
+    return pages.first_aid_page()
+
+
 def _report(request, model, item_id, back):
     """Any signed-in member can report a post or reply. It's hidden right
     away and goes back to the owner's review page."""
