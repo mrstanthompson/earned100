@@ -18,7 +18,7 @@ def fn_source(name):
     return ast.unparse(fn)
 
 
-GOOD = ("small_win", "Built my first emergency fund", "Took six months of small transfers.", "Stan", "Builder")
+GOOD = ("small_win", "Built my first emergency fund", "Took six months of small transfers.", "Stan", "Steadying")
 
 
 class WinRuleTests(unittest.TestCase):
@@ -27,7 +27,7 @@ class WinRuleTests(unittest.TestCase):
         post, error = wins.clean_post(*GOOD)
         self.assertIsNone(error)
         self.assertEqual(post["display_name"], "Stan")
-        self.assertEqual(post["level"], "Builder")
+        self.assertEqual(post["level"], "Steadying")
 
     def test_missing_or_unknown_fields(self):
         self.assertIsNotNone(wins.clean_post("bogus", *GOOD[1:])[1])

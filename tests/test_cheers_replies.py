@@ -26,7 +26,7 @@ def route_order():
 
 
 POST = {"id": 3, "post_type": "milestone", "title": "Debt free", "body": "Finally!", "display_name": "Ana",
-        "level": "Momentum", "created_at": 1766131200, "status": "approved", "cheers": 1, "replies": 2}
+        "level": "Building", "created_at": 1766131200, "status": "approved", "cheers": 1, "replies": 2}
 REPLY = {"id": 9, "post_id": 3, "user_id": 5, "display_name": "Sam", "body": "So proud of you!",
          "status": "approved", "created_at": 1766131300}
 

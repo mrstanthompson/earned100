@@ -12,7 +12,7 @@ class ReminderEmailTests(unittest.TestCase):
         self.assertIn("https://earned100.com/assessment", msg["text"])
         self.assertIn("https://earned100.com/reminders/stop?token=tok123", msg["text"])
         self.assertIn("reminders/stop?token=tok123", msg["html"])
-        self.assertIn("not financial, tax or legal advice", msg["text"])
+        self.assertIn("not personalized investment, tax or legal advice", msg["text"])
 
     def test_one_click_unsubscribe_headers(self):
         h = mailer.build_reminder_email("tok123")["headers"]

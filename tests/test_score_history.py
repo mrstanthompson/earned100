@@ -22,9 +22,9 @@ def fn_source(name):
 ANSWERS = {cat.field: cat.choices[1].key for cat in CATEGORIES}
 RESULT = score_answers(ANSWERS)
 SCORES = [
-    {"id": 3, "saved_on": "2026-12-19", "score": 48, "level": "Builder", "parts": history.parts_json(RESULT)},
-    {"id": 2, "saved_on": "2026-11-18", "score": 41, "level": "Builder", "parts": "{}"},
-    {"id": 1, "saved_on": "2026-10-15", "score": 41, "level": "Builder", "parts": "{}"},
+    {"id": 3, "saved_on": "2026-12-19", "score": 48, "level": "Steadying", "parts": history.parts_json(RESULT)},
+    {"id": 2, "saved_on": "2026-11-18", "score": 41, "level": "Steadying", "parts": "{}"},
+    {"id": 1, "saved_on": "2026-10-15", "score": 41, "level": "Steadying", "parts": "{}"},
 ]
 
 

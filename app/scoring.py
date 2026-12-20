@@ -137,10 +137,10 @@ CATEGORIES = (
 
 # (minimum score, level name, what it means)
 LEVELS = (
-    (75, "Wealth Builder", "Your foundation is strong. The work now is protecting and growing it."),
-    (50, "Momentum", "The basics are in place. A few focused moves will speed you up."),
-    (25, "Builder", "You've started. Each step below adds real stability."),
-    (0, "Financially Vulnerable", "Small, steady steps from here will make the biggest difference."),
+    (75, "Thriving", "Solid ground, with room to plan for what's next."),
+    (50, "Building", "A real cushion, debt shrinking, savings growing."),
+    (25, "Steadying", "Fewer surprises, steadier months, habits taking root."),
+    (0, "Starting", "Getting a clear picture and a first bit of breathing room."),
 )
 
 
