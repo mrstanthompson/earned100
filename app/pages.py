@@ -130,6 +130,7 @@ def layout(title, body, description=DEFAULT_DESCRIPTION):
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{escape(title)}</title>
 <meta name="description" content="{escape(description)}">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -137,7 +138,7 @@ def layout(title, body, description=DEFAULT_DESCRIPTION):
 </head>
 <body>
 <header class="site"><div class="wrap">
-  <a class="brand" href="/"><svg width="40" height="40" viewBox="0 0 120 120" aria-hidden="true"><path d="M31.72 88.28 A40 40 0 1 1 88.28 88.28" fill="none" stroke="#CFE6D6" stroke-width="12" stroke-linecap="round"></path><path d="M31.72 88.28 A40 40 0 1 1 100 60" fill="none" stroke="#1F4D3A" stroke-width="12" stroke-linecap="round"></path><path d="M101 56 C99 44 105 36 117 32 C119 44 113 54 101 56 Z" fill="#E3A83B"></path><path d="M44 74 H54 V64 H64 V54 H74" fill="none" stroke="#1F4D3A" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"></path></svg><span style="font-family:var(--serif);color:var(--ink)">Earned<span>100</span></span></a>
+  <a class="brand" href="/"><svg width="36" height="45" viewBox="0 0 120 150" aria-hidden="true"><path d="M60 6 L104 20 V56 C104 84 84 104 60 116 C36 104 16 84 16 56 V20 Z" fill="#1F4D3A"></path><path d="M37 66 H47 V108 L42 103 L37 108 Z" fill="#B9D8C3"></path><path d="M49 66 H59 V117 L54 112 L49 117 Z" fill="#7FB394"></path><path d="M61 66 H71 V126 L66 121 L61 126 Z" fill="#E3A83B"></path><path d="M73 66 H83 V135 L78 130 L73 135 Z" fill="#A86A12"></path><circle cx="60" cy="52" r="26" fill="#E3A83B"></circle><circle cx="60" cy="52" r="19" fill="#FAF6EE"></circle><text x="60" y="58" text-anchor="middle" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="700" fill="#1F4D3A">100</text></svg><span style="font-family:var(--serif);color:var(--ink)">Earned<span>100</span></span></a>
   <nav aria-label="Main"><a href="/calculators">Calculators</a><a href="/wins">Wins</a><a href="/account">Account</a><a class="pill" href="/assessment">Get your score</a></nav>
 </div></header>
 <main class="wrap">
@@ -1392,3 +1393,9 @@ def budget_page(values=None, result=None, error=None):
 {compare}"""
     return layout("Budget builder | Earned100", form + out + CALC_CTA,
                   "Free 50/30/20 budget builder: split your take-home pay into needs, wants and savings, and see how your spending compares. Private, no sign-up.")
+
+
+
+# The shield logo with the earned badge and four ribbons, one per level
+# (Starting, Steadying, Building, Thriving). Served at /favicon.svg.
+FAVICON_SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 150"><path d="M60 6 L104 20 V56 C104 84 84 104 60 116 C36 104 16 84 16 56 V20 Z" fill="#1F4D3A"></path><path d="M37 66 H47 V108 L42 103 L37 108 Z" fill="#B9D8C3"></path><path d="M49 66 H59 V117 L54 112 L49 117 Z" fill="#7FB394"></path><path d="M61 66 H71 V126 L66 121 L61 126 Z" fill="#E3A83B"></path><path d="M73 66 H83 V135 L78 130 L73 135 Z" fill="#A86A12"></path><circle cx="60" cy="52" r="26" fill="#E3A83B"></circle><circle cx="60" cy="52" r="19" fill="#FAF6EE"></circle><text x="60" y="58" text-anchor="middle" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="700" fill="#1F4D3A">100</text></svg>'

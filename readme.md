@@ -114,3 +114,5 @@ Signed-in members set private goals at `/my-goals` (emergency fund, pay off a de
 ## Brand
 
 Colors: Evergreen #1F4D3A, Deep Pine #17261F, Honey #E3A83B, Mint #CFE6D6, Cream #FAF6EE, Honey dark #A86A12. Fonts: Fraunces for headings and Inter for text, loaded from Google Fonts (the Privacy page says so). The growth-ring logo is inline SVG in `pages.layout`. Levels: Starting 0–24, Steadying 25–49, Building 50–74, Thriving 75–100.
+
+The logo is the shield: an evergreen shield for security, a honey medal marked 100 for an earned score, and four ribbons below that grow longer, one for each level (Starting #B9D8C3, Steadying #7FB394, Building #E3A83B, Thriving #A86A12). It's in the header and served as the browser tab icon at `/favicon.svg` (`pages.FAVICON_SVG`).

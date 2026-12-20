@@ -16,7 +16,7 @@ from app.scoring import score_answers
 from app.security import require_admin_dependency
 from app import reminders
 from app.models.subscriber import Subscriber
-from fastapi.responses import RedirectResponse
+from fastapi.responses import RedirectResponse, Response
 from app import auth
 from app.models.user import User
 from app.models.auth_tables import LoginLink, MemberSession
@@ -2139,3 +2139,16 @@ async def budget_result(request: Request):
     except ValueError as exc:
         return HTMLResponse(pages.budget_page(values, error=str(exc)), status_code=400)
     return pages.budget_page(values, calc.budget_plan(pay, needs, wants, savings))
+
+
+# ---- Logo for the browser tab ----------------------------------------------
+
+@app.get("/favicon.svg")
+def favicon_svg():
+    return Response(pages.FAVICON_SVG, media_type="image/svg+xml",
+                    headers={"Cache-Control": "public, max-age=86400"})
+
+
+@app.get("/favicon.ico")
+def favicon_ico():
+    return RedirectResponse("/favicon.svg", status_code=301)
