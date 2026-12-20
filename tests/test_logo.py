@@ -26,7 +26,7 @@ class LogoTests(unittest.TestCase):
 
     def test_header_uses_the_shield_and_links_the_icon(self):
         html = pages.home_page()
-        self.assertIn('viewBox="6 26 108 54"', html)
+        self.assertIn('<svg width="80" height="40" viewBox="6 26 108 54"', html)
         self.assertIn('rel="icon" type="image/svg+xml" href="/favicon.svg"', html)
 
     def test_icon_routes(self):
