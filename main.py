@@ -25,6 +25,8 @@ from app.models.win_extras import WinCheer, WinReply
 from app.models.weekly_checkin import WeeklyCheckin
 from app.models.saved_score import SavedScore
 from app.models.member_goal import MemberGoal, GoalEntry
+from app.models.member_bill import MemberBill
+from app import bills as member_bills
 from app import goals as member_goals
 from app import history
 from app import checkins
@@ -1408,12 +1410,13 @@ def account(request: Request):
         summary = _checkin_summary(db, user_id)
         scores = _my_scores(db, user_id)
         my_goals = _my_goals(db, user_id)
+        my_bills = _my_bills(db, user_id)
     except Exception as exc:
         print(f"Account page could not reach the database: {db_error_summary(exc)}")
-        mine, scores, my_goals = [], [], []
+        mine, scores, my_goals, my_bills = [], [], [], []
     finally:
         db.close()
-    return pages.account_page(email, mine, is_site_owner(email), summary, scores, my_goals)
+    return pages.account_page(email, mine, is_site_owner(email), summary, scores, my_goals, my_bills)
 
 
 @app.post("/signout", response_class=HTMLResponse)
@@ -2157,6 +2160,113 @@ def goal_delete(goal_id: int, request: Request):
 
 
 # ---- Budget builder (public calculator; nothing is saved) ------------------
+
+# ---- Bill due-date tracker -------------------------------------------------
+# Private to each member. Bills never hold account numbers.
+
+def _bill_dict(b):
+    return {"id": b.id, "name": b.name, "amount_cents": b.amount_cents or 0, "due_day": b.due_day,
+            "autopay": b.autopay or 0, "paid_month": b.paid_month or ""}
+
+
+def _my_bills(db, user_id):
+    rows = db.query(MemberBill).filter(MemberBill.user_id == user_id).order_by(MemberBill.id).all()
+    return [_bill_dict(b) for b in rows]
+
+
+def _bills_view(member, error=None, values=None, status_code=200):
+    db = SessionLocal()
+    try:
+        mine = _my_bills(db, member[0])
+    except Exception as exc:
+        print(f"Bills page could not reach the database: {db_error_summary(exc)}")
+        return HTMLResponse(pages.reminder_error_page(), status_code=503)
+    finally:
+        db.close()
+    return HTMLResponse(pages.bills_page(mine, date.today(), error, values), status_code=status_code)
+
+
+@app.get("/my-bills", response_class=HTMLResponse)
+def bills_home(request: Request):
+    member = current_member_record(request)
+    if not member:
+        return RedirectResponse("/signin", status_code=303)
+    return _bills_view(member)
+
+
+@app.post("/my-bills", response_class=HTMLResponse)
+def bill_create(
+    request: Request,
+    name: str = Form(""),
+    amount: str = Form(""),
+    due_day: str = Form(""),
+    autopay: str = Form(""),
+):
+    member = current_member_record(request)
+    if not member:
+        return RedirectResponse("/signin", status_code=303)
+    values = {"name": name, "amount": amount, "due_day": due_day, "autopay": autopay}
+    bill, error = member_bills.clean_bill(name, amount, due_day, autopay == "1")
+    if error:
+        return _bills_view(member, error, values, 400)
+    db = SessionLocal()
+    try:
+        count = db.query(MemberBill).filter(MemberBill.user_id == member[0]).count()
+        if count >= member_bills.MAX_BILLS:
+            db.close()
+            return _bills_view(member, "Please delete a bill before adding another.", values, 400)
+        db.add(MemberBill(user_id=member[0], paid_month="", created_at=auth.now(), **bill))
+        db.commit()
+    except Exception as exc:
+        db.rollback()
+        print(f"Bill create could not reach the database: {db_error_summary(exc)}")
+        return HTMLResponse(pages.reminder_error_page(), status_code=503)
+    finally:
+        db.close()
+    return RedirectResponse("/my-bills", status_code=303)
+
+
+@app.post("/my-bills/{bill_id}/paid")
+def bill_paid(bill_id: int, request: Request, paid: str = Form("1")):
+    member = current_member_record(request)
+    if not member:
+        return RedirectResponse("/signin", status_code=303)
+    db = SessionLocal()
+    try:
+        bill = db.query(MemberBill).filter(MemberBill.id == bill_id, MemberBill.user_id == member[0]).first()
+        if not bill:
+            raise HTTPException(status_code=404)
+        bill.paid_month = member_bills.month_key(date.today()) if paid == "1" else ""
+        db.commit()
+    except HTTPException:
+        raise
+    except Exception as exc:
+        db.rollback()
+        print(f"Bill update could not reach the database: {db_error_summary(exc)}")
+        return HTMLResponse(pages.reminder_error_page(), status_code=503)
+    finally:
+        db.close()
+    return RedirectResponse("/my-bills", status_code=303)
+
+
+@app.post("/my-bills/{bill_id}/delete")
+def bill_delete(bill_id: int, request: Request):
+    member = current_member_record(request)
+    if not member:
+        return RedirectResponse("/signin", status_code=303)
+    db = SessionLocal()
+    try:
+        # Members can delete only their own bills.
+        db.query(MemberBill).filter(MemberBill.id == bill_id, MemberBill.user_id == member[0]).delete()
+        db.commit()
+    except Exception as exc:
+        db.rollback()
+        print(f"Bill delete could not reach the database: {db_error_summary(exc)}")
+        return HTMLResponse(pages.reminder_error_page(), status_code=503)
+    finally:
+        db.close()
+    return RedirectResponse("/my-bills", status_code=303)
+
 
 @app.get("/calculators/budget", response_class=HTMLResponse)
 def budget_form():

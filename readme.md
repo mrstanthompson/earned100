@@ -115,6 +115,10 @@ Signed-in members set private goals at `/my-goals` (emergency fund, pay off a de
 
 On the results page, **Make my 30-day plan** sends the six answers to `POST /plan`. `app/plan.py` rebuilds the score and makes one small step a day for 30 days: areas with the most points still to earn come first, steps rotate between areas, days 7, 14, 21 and 28 are weekly check-ins, and day 30 is a retake. People near the top get "keep going" steps and a few rest days instead of repeats. The answers are never stored on the server. The plan and the ticked steps are kept only in the visitor's browser (localStorage), and `GET /plan` (the **My plan** link) shows the saved plan again.
 
+## Bill due-date tracker
+
+Signed-in members can list their monthly bills at `/my-bills`: a name, an optional amount, the day of the month it's due and whether it's on autopay. The page sorts bills by what needs attention (past due, due today, due this week, coming up, paid), totals the month, and lets members mark a bill paid for the month. A bill due on the 31st is due on the last day of shorter months. Names that look like account numbers are refused, and bills are private to each member. The rules are in `app/bills.py`; the table is `member_bills`. Like the other member features, it turns on once sign-in is set up.
+
 ## Protection checkup
 
 `/protect` is a public checklist of one-time steps that protect what people have built: two-step sign-in, unique passwords and bank alerts; free credit reports and a credit freeze; an emergency fund and insurance; beneficiaries and a will; and scam-proofing. The items live in `app/protect.py`. Each one can be ticked as done or marked "Doesn't apply to me", and the ticks are kept only in the visitor's browser (localStorage). Outside links go only to AnnualCreditReport.com, the FTC's credit freeze guide and IdentityTheft.gov.

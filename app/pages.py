@@ -421,6 +421,11 @@ def privacy_page():
     <li>If you set a savings goal, we save its name, kind, target amount, target date and the amounts you add.</li>
     <li>Goals are private to you and never appear on the wins wall. You can delete a goal any time, and its amounts go with it.</li>
   </ul>
+  <h2>Bills</h2>
+  <ul>
+    <li>If you add a bill, we save its name, amount, due day, whether it's on autopay and the month you last marked it paid. We never ask for account numbers.</li>
+    <li>Bills are private to you. You can delete a bill any time.</li>
+  </ul>
   <h2>Weekly check-ins</h2>
   <ul>
     <li>If you do a weekly check-in, we save your answers, the step you picked and any note you write, along with the week. Nothing else.</li>
@@ -754,7 +759,7 @@ def signin_unavailable_page():
     return layout("Earned100 accounts", body)
 
 
-def account_page(email, my_posts=None, owner=False, checkin=None, scores=None, goals=None):
+def account_page(email, my_posts=None, owner=False, checkin=None, scores=None, goals=None, bills=None):
     review = '<p><a class="btn secondary" href="/wins/review">Review waiting posts</a></p>' if owner else ""
     body = f"""
 <section>
@@ -765,6 +770,7 @@ def account_page(email, my_posts=None, owner=False, checkin=None, scores=None, g
 <section class="grid">
   {_score_tile(scores)}
   {_goals_tile(goals)}
+  {_bills_tile(bills)}
   <div class="card"><h3>Calculators</h3><p>Plan an emergency fund or compare ways to pay off debt.</p>
     <p><a class="btn secondary" href="/calculators">Open calculators</a></p></div>
   <div class="card"><h3>Wins wall</h3><p>Share your progress and see how others are moving up.</p>
@@ -1713,6 +1719,100 @@ def goal_reached_page(goal):
 """
     return layout("Goal reached", body)
 
+
+
+# ---- Bill due-date tracker --------------------------------------------------
+from app import bills as _bills
+
+_BILL_TONE = {"late": "#FBEFE6", "today": "#FDF3DD", "soon": "#FDF3DD", "later": "#FFFFFF", "paid": "#E6F1E9"}
+_BILL_TAG = {"late": "Past due", "today": "Due today", "soon": "Due soon", "later": "Coming up", "paid": "Paid"}
+
+
+def _bills_tile(bills, today=None):
+    if bills is None:
+        return ""
+    if not bills:
+        return ('<div class="card"><h3>Bills</h3><p>List your monthly bills and see what\'s due next, so nothing '
+                'slips by.</p><p><a class="btn" href="/my-bills">Add my bills</a></p></div>')
+    from datetime import date as _date
+    s = _bills.summary(bills, today or _date.today())
+    line = (f'{s["late"]} past due' if s["late"] else
+            f'{s["soon"]} due this week' if s["soon"] else "Nothing due this week")
+    return f"""<div class="card"><h3>Bills</h3><p><strong>{escape(line)}</strong></p>
+    <p class="note">{s["count"]} bill{"s" if s["count"] != 1 else ""} tracked</p>
+    <p><a class="btn" href="/my-bills">See my bills</a></p></div>"""
+
+
+def _bill_row(b, today):
+    bid = int(b["id"])
+    st = _bills.status(b, today)["state"]
+    amount = _bills.dollars(b["amount_cents"]) if b["amount_cents"] else "Amount varies"
+    auto = " · Autopay" if b.get("autopay") else ""
+    small = 'style="background:none;border:0;color:var(--blue);text-decoration:underline;cursor:pointer;font-size:15px;padding:0"'
+    if st == "paid":
+        toggle = f'<form action="/my-bills/{bid}/paid" method="post" style="display:inline"><input type="hidden" name="paid" value="0"><button type="submit" {small}>Undo paid</button></form>'
+    else:
+        toggle = f'<form action="/my-bills/{bid}/paid" method="post" style="display:inline"><input type="hidden" name="paid" value="1"><button class="btn" type="submit" style="padding:8px 16px;font-size:15px">Mark paid</button></form>'
+    return f"""
+<div class="card" style="margin-bottom:12px;background:{_BILL_TONE[st]};display:flex;flex-wrap:wrap;gap:14px;align-items:center;justify-content:space-between">
+  <div style="flex:1 1 260px">
+    <p class="note" style="margin:0">{_BILL_TAG[st]}{auto}</p>
+    <h3 style="margin:2px 0">{escape(b["name"])} <span style="font-family:Inter,sans-serif;font-size:17px;font-weight:600;color:var(--body)">{amount}</span></h3>
+    <p style="margin:0">{escape(_bills.status_line(b, today))}</p>
+  </div>
+  <div style="display:flex;gap:16px;align-items:center">{toggle}
+    <form action="/my-bills/{bid}/delete" method="post" style="display:inline"><button type="submit" {small}>Delete</button></form>
+  </div>
+</div>"""
+
+
+def bills_page(bills, today, error=None, values=None):
+    v = values or {}
+    err = f'<p class="error">{escape(error)}</p>' if error else ""
+    rows = "".join(_bill_row(b, today) for b in _bills.sort_bills(bills, today)) or (
+        "<p>No bills yet. Add your first one below, like rent, phone or a card payment.</p>")
+    s = _bills.summary(bills, today)
+    varies = (f'<p class="note" style="margin:6px 0 0">Plus {s["varies"]} bill{"s" if s["varies"] != 1 else ""} '
+              f'where the amount varies.</p>' if s["varies"] else "")
+    totals = "" if not bills else f"""
+<section class="card" style="display:flex;flex-wrap:wrap;gap:28px;align-items:center">
+  <div><span class="note">Bills this month</span><br><b class="big">{_bills.dollars(s["total"])}</b></div>
+  <div><span class="note">Paid so far</span><br><b style="font-family:var(--serif);font-size:26px">{_bills.dollars(s["paid"])}</b></div>
+  <div><span class="note">Still to pay</span><br><b style="font-family:var(--serif);font-size:26px">{_bills.dollars(s["left"])}</b></div>
+  <div style="flex:1 1 200px">{varies}</div>
+</section>"""
+    box = 'style="width:100%;max-width:360px;padding:12px;border:1px solid var(--line);border-radius:10px;font-size:16px"'
+    days = "".join(f'<option value="{d}"{" selected" if str(v.get("due_day", "")) == str(d) else ""}>{d}</option>'
+                   for d in range(1, 32))
+    if len(bills) >= _bills.MAX_BILLS:
+        form = f'<p class="note">You\'re tracking {_bills.MAX_BILLS} bills, which is the most for now. Delete one to add another.</p>'
+    else:
+        form = f"""
+  <form action="/my-bills" method="post">
+    <p><label>Bill name<br><input name="name" maxlength="{_bills.MAX_NAME}" required placeholder="Like: Rent, Phone, Car payment" value="{escape(v.get("name", ""))}" {box}></label></p>
+    <p><label>Amount (optional)<br><input name="amount" inputmode="decimal" placeholder="$85" value="{escape(v.get("amount", ""))}" {box}></label></p>
+    <p><label>Due on day<br><select name="due_day" required {box}><option value="">Pick a day</option>{days}</select></label></p>
+    <p><label><input type="checkbox" name="autopay" value="1"{" checked" if v.get("autopay") else ""}> This bill is on autopay</label></p>
+    <button class="btn" type="submit">Add this bill</button>
+  </form>"""
+    body = f"""
+<section>
+  <h1>Your bills</h1>
+  <p class="lead">See what's due next, mark bills paid as you go, and never be surprised by a due date again.</p>
+  {err}
+</section>
+{totals}
+<section>{rows}</section>
+<section class="promise">
+  <h2>Add a bill</h2>
+  {form}
+  <p class="note">Your bills are private. Only you can see them. Never enter account numbers or passwords here.</p>
+</section>
+<section>
+  <p class="note">Falling behind? <a href="/first-aid#behind">See money first aid</a> for steps and free help.</p>
+</section>
+"""
+    return layout("Your bills", body)
 
 
 def budget_page(values=None, result=None, error=None):
