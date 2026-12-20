@@ -28,6 +28,7 @@ from app.models.member_goal import MemberGoal, GoalEntry
 from app import goals as member_goals
 from app import history
 from app import checkins
+from app import plan as action_plan
 from sqlalchemy import func
 from app import wins
 from fastapi.responses import PlainTextResponse
@@ -1763,6 +1764,33 @@ def community_rules():
 @app.get("/first-aid", response_class=HTMLResponse)
 def first_aid():
     return pages.first_aid_page()
+
+
+# ---- 30-day action plan ----------------------------------------------------
+# The plan is rebuilt from the answers each time and never stored on the
+# server; the plan and its ticks live only in the visitor's browser.
+
+@app.get("/plan", response_class=HTMLResponse)
+def plan_saved():
+    return pages.plan_page()
+
+
+@app.post("/plan", response_class=HTMLResponse)
+def plan_new(
+    savings: str = Form(""),
+    savings_rate: str = Form(""),
+    debt_health: str = Form(""),
+    budgeting: str = Form(""),
+    credit_score: str = Form(""),
+    investing: str = Form(""),
+):
+    answers = {"savings": savings, "savings_rate": savings_rate, "debt_health": debt_health,
+               "budgeting": budgeting, "credit_score": credit_score, "investing": investing}
+    try:
+        result, days = action_plan.build_plan(answers)
+    except ValueError:
+        return RedirectResponse("/assessment", status_code=303)
+    return pages.plan_page(result, days)
 
 
 def _report(request, model, item_id, back):
