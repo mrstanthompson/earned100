@@ -138,7 +138,7 @@ def layout(title, body, description=DEFAULT_DESCRIPTION):
 </head>
 <body>
 <header class="site"><div class="wrap">
-  <a class="brand" href="/"><svg width="36" height="45" viewBox="0 0 120 150" aria-hidden="true"><path d="M60 6 L104 20 V56 C104 84 84 104 60 116 C36 104 16 84 16 56 V20 Z" fill="#1F4D3A"></path><path d="M37 66 H47 V108 L42 103 L37 108 Z" fill="#B9D8C3"></path><path d="M49 66 H59 V117 L54 112 L49 117 Z" fill="#7FB394"></path><path d="M61 66 H71 V126 L66 121 L61 126 Z" fill="#E3A83B"></path><path d="M73 66 H83 V135 L78 130 L73 135 Z" fill="#A86A12"></path><circle cx="60" cy="52" r="26" fill="#E3A83B"></circle><circle cx="60" cy="52" r="19" fill="#FAF6EE"></circle><text x="60" y="58" text-anchor="middle" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="700" fill="#1F4D3A">100</text></svg><span style="font-family:var(--serif);color:var(--ink)">Earned<span>100</span></span></a>
+  <a class="brand" href="/"><svg width="60" height="30" viewBox="6 26 108 54" aria-hidden="true"><circle cx="30" cy="50" r="15" fill="none" stroke="#1F4D3A" stroke-width="8"></circle><circle cx="54" cy="50" r="15" fill="none" stroke="#1F4D3A" stroke-width="8"></circle><path d="M69 50 H108" stroke="#1F4D3A" stroke-width="9" stroke-linecap="round"></path><rect x="78" y="54" width="6" height="6" rx="2" fill="#B9D8C3"></rect><rect x="86" y="54" width="6" height="11" rx="2" fill="#7FB394"></rect><rect x="94" y="54" width="6" height="16" rx="2" fill="#1F4D3A"></rect><rect x="102" y="54" width="6" height="21" rx="2" fill="#E3A83B"></rect></svg><span style="font-family:var(--serif);color:var(--ink)">Earned<span>100</span></span></a>
   <nav aria-label="Main"><a href="/calculators">Calculators</a><a href="/wins">Wins</a><a href="/account">Account</a><a class="pill" href="/assessment">Get your score</a></nav>
 </div></header>
 <main class="wrap">
@@ -1395,7 +1395,7 @@ def budget_page(values=None, result=None, error=None):
                   "Free 50/30/20 budget builder: split your take-home pay into needs, wants and savings, and see how your spending compares. Private, no sign-up.")
 
 
-
-# The shield logo with the earned badge and four ribbons, one per level
-# (Starting, Steadying, Building, Thriving). Served at /favicon.svg.
-FAVICON_SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 150"><path d="M60 6 L104 20 V56 C104 84 84 104 60 116 C36 104 16 84 16 56 V20 Z" fill="#1F4D3A"></path><path d="M37 66 H47 V108 L42 103 L37 108 Z" fill="#B9D8C3"></path><path d="M49 66 H59 V117 L54 112 L49 117 Z" fill="#7FB394"></path><path d="M61 66 H71 V126 L66 121 L61 126 Z" fill="#E3A83B"></path><path d="M73 66 H83 V135 L78 130 L73 135 Z" fill="#A86A12"></path><circle cx="60" cy="52" r="26" fill="#E3A83B"></circle><circle cx="60" cy="52" r="19" fill="#FAF6EE"></circle><text x="60" y="58" text-anchor="middle" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="700" fill="#1F4D3A">100</text></svg>'
+# The Key 100 logo: the key's bow is the two zeros of 100 and its blade is
+# the 1, with four teeth that grow longer, one per level (Starting,
+# Steadying, Building, Thriving). Served at /favicon.svg.
+FAVICON_SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="4 -3 112 112"><circle cx="30" cy="50" r="15" fill="none" stroke="#1F4D3A" stroke-width="8"></circle><circle cx="54" cy="50" r="15" fill="none" stroke="#1F4D3A" stroke-width="8"></circle><path d="M69 50 H108" stroke="#1F4D3A" stroke-width="9" stroke-linecap="round"></path><rect x="78" y="54" width="6" height="6" rx="2" fill="#B9D8C3"></rect><rect x="86" y="54" width="6" height="11" rx="2" fill="#7FB394"></rect><rect x="94" y="54" width="6" height="16" rx="2" fill="#1F4D3A"></rect><rect x="102" y="54" width="6" height="21" rx="2" fill="#E3A83B"></rect></svg>'
