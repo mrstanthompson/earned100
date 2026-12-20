@@ -148,7 +148,7 @@ def layout(title, body, description=DEFAULT_DESCRIPTION):
 <footer class="site"><div class="wrap">
   <p class="wordmark">Earned<span>100</span></p>
   <p>{escape(DISCLAIMER)}</p>
-  <p>&copy; 2026 Thompson2 &middot; <a href="/privacy">Privacy</a> &middot; <a href="/community-rules">Community rules</a> &middot; <a href="/first-aid">Money first aid</a> &middot; Contact: <a href="mailto:{CONTACT_EMAIL}">{CONTACT_EMAIL}</a></p>
+  <p>&copy; 2026 Thompson2 &middot; <a href="/privacy">Privacy</a> &middot; <a href="/community-rules">Community rules</a> &middot; <a href="/first-aid">Money first aid</a> &middot; <a href="/protect">Protection checkup</a> &middot; Contact: <a href="mailto:{CONTACT_EMAIL}">{CONTACT_EMAIL}</a></p>
 </div></footer>
 </body>
 </html>"""
@@ -214,7 +214,7 @@ def home_page():
     <div class="card"><h3>Debt payoff planner</h3><p>Compare avalanche and snowball, and see your debt-free date.</p><p><a href="/calculators/debt-payoff">Open the planner</a></p></div>
     <div class="card"><h3>Budget builder</h3><p>Split your pay into needs, wants and savings, and see how you compare.</p><p><a href="/calculators/budget">Build my budget</a></p></div>
   </div>
-  <p class="note" style="margin-top:22px">Going through a hard money moment right now? <a href="/first-aid">Start with money first aid</a>.</p>
+  <p class="note" style="margin-top:22px">Going through a hard money moment right now? <a href="/first-aid">Start with money first aid</a>. Want to protect what you've built? <a href="/protect">Take the protection checkup</a>.</p>
 </section></div>
 
 <section style="padding:72px 0">
@@ -388,6 +388,7 @@ def privacy_page():
     <li>We never ask for bank logins, account numbers or your Social Security number.</li>
     <li>Your score history is kept only in your own browser. You can clear it any time from the results page.</li>
     <li>Your 30-day plan and the steps you tick are kept only in your own browser. You can clear them any time from the plan page.</li>
+    <li>Your protection checkup ticks are kept only in your own browser. You can clear them any time from the checkup page.</li>
     <li>Any information saved on our servers can be read only by Earned100's owner, never by other visitors.</li>
   </ul>
   <h2>Monthly reminders</h2>
@@ -929,6 +930,7 @@ FIRST_AID_SITUATIONS = [
         "Call your bank or card company at the number on the back of your card or on its official website.",
         'Report it at <a href="https://reportfraud.ftc.gov/">ReportFraud.ftc.gov</a>.',
         "Change your passwords and turn on two-step sign-in for your email and bank.",
+        'Then take the <a href="/protect">protection checkup</a> to close the doors scammers use.',
     ]),
 ]
 
@@ -1142,6 +1144,110 @@ def _plan_box(answers):
   <form action="/plan" method="post">{hidden}<button class="btn" type="submit">Make my 30-day plan</button></form>
 </section>
 """
+
+
+# ---- Protection checkup ----------------------------------------------------
+# A public checklist. Ticks are kept only in this browser (localStorage).
+
+PROTECT_STYLE = """
+.check-item { display:flex; gap:14px; align-items:flex-start; padding:16px 18px; border:1px solid #ECE6D8;
+  border-radius:16px; background:var(--card); margin:0 0 10px; }
+.check-item > input { width:22px; height:22px; margin-top:4px; flex:none; accent-color:var(--green); }
+.check-item p { margin:0 0 4px; }
+.check-item .why { color:var(--muted); font-size:15px; }
+.check-item .skip { font-size:14px; color:var(--muted); display:inline-flex; gap:6px; align-items:center; margin-top:4px; }
+.check-item.done { border-color:var(--mint); background:var(--soft); }
+.check-item.na { opacity:.55; }
+"""
+
+
+def protect_page():
+    from app.protect import SECTIONS
+    total = sum(len(items) for _, items in SECTIONS)
+    sections = ""
+    for title, items in SECTIONS:
+        rows = ""
+        for item_id, step, why, link, link_text in items:
+            link_html = (f' <a href="{escape(link)}">{escape(link_text)}</a>' if link else "")
+            rows += f"""
+<div class="check-item" data-id="{escape(item_id)}">
+  <input type="checkbox" id="pc-{escape(item_id)}" class="pc-done">
+  <div><p><label for="pc-{escape(item_id)}"><b>{escape(step)}</b></label></p>
+  <p class="why">{escape(why)}{link_html}</p>
+  <label class="skip"><input type="checkbox" class="pc-na"> Doesn't apply to me</label></div>
+</div>"""
+        sections += f'<h2 style="font-size:28px;margin-top:30px">{escape(title)}</h2>{rows}'
+    body = f"""
+<style>{PROTECT_STYLE}</style>
+<section class="hero" style="padding-bottom:12px">
+  <p><span class="chip">Protection checkup</span></p>
+  <h1>Protect what you've built.</h1>
+  <p class="lead">A few one-time steps keep a scam, a stolen identity or a bad month from undoing your hard work.
+  Tick each one as you finish it.</p>
+  <p class="note">Your ticks are kept only in this browser, on this device. We never ask for passwords or account numbers.</p>
+</section>
+
+<section class="card" style="display:flex;flex-wrap:wrap;gap:24px;align-items:center">
+  <div><span class="note">Protected so far</span><br><b class="big" id="pc-count">0 of {total}</b></div>
+  <div style="flex:1 1 260px"><div class="bar"><span id="pc-bar" style="width:0"></span></div>
+  <p class="note" id="pc-msg" style="margin:6px 0 0">Start with any step. Each one makes you a little safer.</p></div>
+</section>
+
+<section>{sections}</section>
+
+<section class="center" style="padding:40px 0">
+  <p><button class="btn secondary" type="button" id="pc-clear">Clear my ticks from this browser</button></p>
+  <p class="note">Going through a hard money moment right now? <a href="/first-aid">Start with money first aid</a>.</p>
+</section>
+
+<script>
+(function () {{
+  var KEY = "earned100.protect.v1";
+  var state = {{}};
+  try {{ state = JSON.parse(localStorage.getItem(KEY) || "{{}}") || {{}}; }} catch (e) {{ state = {{}}; }}
+  var rows = Array.prototype.slice.call(document.querySelectorAll(".check-item"));
+  function save() {{ try {{ localStorage.setItem(KEY, JSON.stringify(state)); }} catch (e) {{}} }}
+  function paint() {{
+    var done = 0, counted = 0;
+    rows.forEach(function (row) {{
+      var s = state[row.getAttribute("data-id")];
+      row.querySelector(".pc-done").checked = s === "done";
+      row.querySelector(".pc-na").checked = s === "na";
+      row.querySelector(".pc-done").disabled = s === "na";
+      row.classList.toggle("done", s === "done");
+      row.classList.toggle("na", s === "na");
+      if (s !== "na") counted++;
+      if (s === "done") done++;
+    }});
+    document.getElementById("pc-count").textContent = done + " of " + counted;
+    document.getElementById("pc-bar").style.width = (counted ? Math.round(100 * done / counted) : 0) + "%";
+    document.getElementById("pc-msg").textContent =
+      done === 0 ? "Start with any step. Each one makes you a little safer." :
+      done < counted ? "Nice work. Every step you finish closes a door to trouble." :
+      "Every step done. Come back once a year to check it's all still true.";
+  }}
+  rows.forEach(function (row) {{
+    var id = row.getAttribute("data-id");
+    row.querySelector(".pc-done").addEventListener("change", function (e) {{
+      if (e.target.checked) {{ state[id] = "done"; }} else {{ delete state[id]; }}
+      save(); paint();
+    }});
+    row.querySelector(".pc-na").addEventListener("change", function (e) {{
+      if (e.target.checked) {{ state[id] = "na"; }} else {{ delete state[id]; }}
+      save(); paint();
+    }});
+  }});
+  document.getElementById("pc-clear").addEventListener("click", function () {{
+    state = {{}};
+    try {{ localStorage.removeItem(KEY); }} catch (e) {{}}
+    paint();
+  }});
+  paint();
+}})();
+</script>
+"""
+    return layout("Protection checkup | Earned100", body,
+                  "A free checklist to protect your money: two-step sign-in, a credit freeze, insurance, beneficiaries and scam-proofing.")
 
 
 def wins_page(posts, signed_in=False):
