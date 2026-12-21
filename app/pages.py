@@ -140,7 +140,7 @@ def layout(title, body, description=DEFAULT_DESCRIPTION):
 <body>
 <header class="site"><div class="wrap">
   <a class="brand" href="/"><svg width="80" height="40" viewBox="6 26 108 54" aria-hidden="true"><circle cx="30" cy="50" r="15" fill="none" stroke="#1F4D3A" stroke-width="8"></circle><circle cx="54" cy="50" r="15" fill="none" stroke="#1F4D3A" stroke-width="8"></circle><path d="M69 50 H108" stroke="#1F4D3A" stroke-width="9" stroke-linecap="round"></path><rect x="78" y="54" width="6" height="6" rx="2" fill="#B9D8C3"></rect><rect x="86" y="54" width="6" height="11" rx="2" fill="#7FB394"></rect><rect x="94" y="54" width="6" height="16" rx="2" fill="#1F4D3A"></rect><rect x="102" y="54" width="6" height="21" rx="2" fill="#E3A83B"></rect></svg><span style="font-family:var(--serif);color:var(--ink)">Earned<span>100</span></span></a>
-  <nav aria-label="Main"><a href="/plan">My plan</a><a href="/calculators">Calculators</a><a href="/wins">Wins</a><a href="/account">Account</a><a class="pill" href="/assessment">Get your score</a></nav>
+  <nav aria-label="Main"><a href="/learn">Learn</a><a href="/plan">My plan</a><a href="/calculators">Calculators</a><a href="/wins">Wins</a><a href="/account">Account</a><a class="pill" href="/assessment">Get your score</a></nav>
 </div></header>
 <main class="wrap">
 {body}
@@ -216,6 +216,17 @@ def home_page():
   </div>
   <p class="note" style="margin-top:22px">Going through a hard money moment right now? <a href="/first-aid">Start with money first aid</a>. Want to protect what you've built? <a href="/protect">Take the protection checkup</a>.</p>
 </section></div>
+
+<section style="padding:72px 0 0">
+  <h2>Learn the steps, in plain words</h2>
+  <p class="lead" style="max-width:640px">Short guides to saving, budgeting, paying down debt and protecting what you've built.</p>
+  <div class="grid">
+    <div class="card"><h3>How to build a $500 starter emergency fund</h3><p><a href="/learn/starter-emergency-fund">Read the guide</a></p></div>
+    <div class="card"><h3>Debt snowball vs. avalanche</h3><p><a href="/learn/snowball-vs-avalanche">Read the guide</a></p></div>
+    <div class="card"><h3>How to spot a money scam</h3><p><a href="/learn/spot-money-scams">Read the guide</a></p></div>
+  </div>
+  <p><a href="/learn">See all guides</a></p>
+</section>
 
 <section style="padding:72px 0">
   <h2>What your score measures</h2>
@@ -1254,6 +1265,119 @@ def protect_page():
 """
     return layout("Protection checkup | Earned100", body,
                   "A free checklist to protect your money: two-step sign-in, a credit freeze, insurance, beneficiaries and scam-proofing.")
+
+
+# ---- Learn library ---------------------------------------------------------
+from app import learn as _learn
+
+LEARN_STYLE = """
+.guide { max-width: 720px; }
+.guide h1 { font-size: clamp(34px, 5vw, 52px); line-height: 1.1; margin: 8px 0 14px; }
+.guide h2 { font-size: 28px; margin: 34px 0 10px; }
+.guide p, .guide li { font-size: 18px; line-height: 1.7; color: var(--body); }
+.guide li { margin: 6px 0; }
+.guide .tool { background: var(--soft); border-radius: 16px; padding: 16px 20px; margin: 22px 0; }
+.guide .tool a { font-weight: 600; }
+.topic-chip { display:inline-block; background: var(--sand); color: var(--body); font-size: 14px; font-weight: 600; padding: 6px 12px; border-radius: 999px; }
+"""
+
+
+def _guide_card(g):
+    return (f'<div class="card"><p style="margin:0 0 6px"><span class="topic-chip">{escape(g["topic"])}</span> '
+            f'<span class="note">{int(g["minutes"])} min read</span></p>'
+            f'<h3><a href="/learn/{escape(g["slug"])}" style="color:var(--ink);text-decoration:none">{escape(g["title"])}</a></h3>'
+            f'<p>{escape(g["summary"])}</p>'
+            f'<p><a href="/learn/{escape(g["slug"])}">Read the guide</a></p></div>')
+
+
+def learn_index_page():
+    sections = ""
+    for topic in _learn.TOPICS:
+        guides = [g for g in _learn.GUIDES if g["topic"] == topic]
+        if guides:
+            sections += (f'<h2 style="font-size:28px;margin-top:34px">{escape(topic)}</h2>'
+                         f'<div class="grid">{"".join(_guide_card(g) for g in guides)}</div>')
+    body = f"""
+<style>{LEARN_STYLE}</style>
+<section class="hero" style="padding-bottom:12px">
+  <p><span class="chip">Learn</span></p>
+  <h1>Money, in plain words.</h1>
+  <p class="lead">Short guides to the steps that move your score: saving, budgeting, paying down debt, and protecting what you've built.
+  Each one takes a few minutes and ends with a free tool to try.</p>
+</section>
+<section>{sections}</section>
+<section class="center" style="padding:48px 0">
+  <h2>See where you stand</h2>
+  <p class="lead">Your free score shows which of these steps is worth the most for you.</p>
+  <p><a class="btn" href="/assessment">Get your free score</a></p>
+</section>
+"""
+    return layout("Learn: plain-language money guides | Earned100", body,
+                  "Free, plain-language guides to emergency funds, budgeting, paying off debt, credit reports, credit freezes and spotting scams.")
+
+
+def _guide_block(kind, value):
+    if kind == "p":
+        return f"<p>{escape(value)}</p>"
+    if kind == "h2":
+        return f"<h2>{escape(value)}</h2>"
+    if kind in ("ul", "ol"):
+        return f"<{kind}>" + "".join(f"<li>{escape(i)}</li>" for i in value) + f"</{kind}>"
+    if kind == "tool":
+        href, words = value
+        return f'<div class="tool"><a href="{escape(href)}">{escape(words)}</a></div>'
+    return ""
+
+
+def learn_guide_page(guide):
+    body_html = "".join(_guide_block(kind, value) for kind, value in guide["body"])
+    more = "".join(_guide_card(g) for g in _learn.related(guide))
+    body = f"""
+<style>{LEARN_STYLE}</style>
+<article class="guide" style="padding-top:28px">
+  <p><a href="/learn">Learn</a> &middot; <span class="topic-chip">{escape(guide["topic"])}</span>
+  <span class="note">{int(guide["minutes"])} min read</span></p>
+  <h1>{escape(guide["title"])}</h1>
+  <p class="lead" style="font-size:20px">{escape(guide["summary"])}</p>
+  {body_html}
+  <p class="note" style="margin-top:30px">This guide is general financial education, not personalized advice.
+  For advice about your situation, talk with a qualified professional.</p>
+</article>
+<section class="promise">
+  <h2>Put it into practice</h2>
+  <p>Take the free 2-minute assessment to see your score and the next small step worth the most points for you.</p>
+  <p><a class="btn" href="/assessment">Get your free score</a></p>
+</section>
+<section>
+  <h2>Keep learning</h2>
+  <div class="grid">{more}</div>
+</section>
+"""
+    return layout(f'{guide["title"]} | Earned100', body, guide["summary"])
+
+
+def learn_missing_page():
+    body = """
+<section class="center" style="padding:60px 0">
+  <h1>That guide isn't here</h1>
+  <p class="lead">It may have moved. Every guide is listed in the Learn library.</p>
+  <p><a class="btn" href="/learn">Go to the Learn library</a></p>
+</section>
+"""
+    return layout("Guide not found | Earned100", body)
+
+
+def sitemap_xml(site):
+    urls = "".join(f"<url><loc>{escape(site + path)}</loc></url>" for path in _learn.PUBLIC_PATHS)
+    return ('<?xml version="1.0" encoding="UTF-8"?>'
+            '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' + urls + "</urlset>")
+
+
+def robots_txt(site):
+    private = ["/account", "/signin", "/my-goals", "/my-bills", "/scores", "/checkin", "/plan",
+               "/wins/review", "/wins/new", "/reminders"]
+    lines = ["User-agent: *"] + [f"Disallow: {p}" for p in private] + ["", f"Sitemap: {site}/sitemap.xml", ""]
+    return "\n".join(lines)
 
 
 def wins_page(posts, signed_in=False):

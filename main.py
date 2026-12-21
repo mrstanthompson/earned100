@@ -31,6 +31,7 @@ from app import goals as member_goals
 from app import history
 from app import checkins
 from app import plan as action_plan
+from app import learn as learn_library
 from sqlalchemy import func
 from app import wins
 from fastapi.responses import PlainTextResponse
@@ -1772,6 +1773,29 @@ def first_aid():
 # ---- 30-day action plan ----------------------------------------------------
 # The plan is rebuilt from the answers each time and never stored on the
 # server; the plan and its ticks live only in the visitor's browser.
+
+@app.get("/learn", response_class=HTMLResponse)
+def learn_home():
+    return pages.learn_index_page()
+
+
+@app.get("/learn/{slug}", response_class=HTMLResponse)
+def learn_guide(slug: str):
+    guide = learn_library.find(slug)
+    if not guide:
+        return HTMLResponse(pages.learn_missing_page(), status_code=404)
+    return pages.learn_guide_page(guide)
+
+
+@app.get("/sitemap.xml")
+def sitemap():
+    return Response(pages.sitemap_xml(mailer.SITE), media_type="application/xml")
+
+
+@app.get("/robots.txt", response_class=PlainTextResponse)
+def robots():
+    return pages.robots_txt(mailer.SITE)
+
 
 @app.get("/protect", response_class=HTMLResponse)
 def protection_checkup():
