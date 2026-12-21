@@ -21,6 +21,9 @@ REPLY_TO = "hello@earned100.com"
 # Resend's free plan allows 100 emails a day; stay under it per run.
 MAX_PER_RUN = 95
 PAUSE_SECONDS = 0.6
+# Resend rejects requests without a User-Agent (403, error code 1010), and
+# Python's default "Python-urllib" one is blocked too, so name the site.
+USER_AGENT = "earned100/1.0 (+https://earned100.com)"
 
 
 def stop_link(token):
@@ -89,18 +92,39 @@ def send_via_resend(to_email, message, api_key, sender=None):
     request = urllib.request.Request(
         RESEND_URL,
         data=json.dumps(payload).encode(),
-        headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"},
+        headers={
+            "Authorization": f"Bearer {api_key}",
+            "Content-Type": "application/json",
+            "Accept": "application/json",
+            "User-Agent": USER_AGENT,
+        },
         method="POST",
     )
     try:
         with urllib.request.urlopen(request, timeout=20) as response:
             return 200 <= response.status < 300
     except urllib.error.HTTPError as exc:
-        print(f"Resend refused a reminder: HTTP {exc.code}")
+        # Log only Resend's short error name and message, never the address.
+        print(f"Resend refused an email: HTTP {exc.code} {_resend_reason(exc)}")
         return False
     except Exception as exc:
         print(f"Could not reach Resend: {type(exc).__name__}")
         return False
+
+
+def _resend_reason(exc):
+    """Resend's error name and message from a failed request, kept short."""
+    try:
+        body = json.loads(exc.read().decode("utf-8", "replace") or "{}")
+    except Exception:
+        return ""
+    if not isinstance(body, dict):
+        return ""
+    name = str(body.get("name", ""))[:60]
+    message = str(body.get("message", ""))[:160]
+    if "@" in message:
+        message = "(message hidden: it named an address)"
+    return f"{name}: {message}".strip(": ")
 
 
 def send_all(subscribers, send=None, api_key=None, pause=PAUSE_SECONDS, limit=MAX_PER_RUN):
