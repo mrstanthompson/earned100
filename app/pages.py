@@ -2072,4 +2072,3 @@ def budget_page(values=None, result=None, error=None):
 # the 1, with four teeth that grow longer, one per level (Starting,
 # Steadying, Building, Thriving). Served at /favicon.svg.
 FAVICON_SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="4 -3 112 112"><circle cx="30" cy="50" r="15" fill="none" stroke="#1F4D3A" stroke-width="8"></circle><circle cx="54" cy="50" r="15" fill="none" stroke="#1F4D3A" stroke-width="8"></circle><path d="M69 50 H108" stroke="#1F4D3A" stroke-width="9" stroke-linecap="round"></path><rect x="78" y="54" width="6" height="6" rx="2" fill="#B9D8C3"></rect><rect x="86" y="54" width="6" height="11" rx="2" fill="#7FB394"></rect><rect x="94" y="54" width="6" height="16" rx="2" fill="#1F4D3A"></rect><rect x="102" y="54" width="6" height="21" rx="2" fill="#E3A83B"></rect></svg>'
-
