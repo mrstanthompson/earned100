@@ -123,6 +123,20 @@ On the results page, **Make my 30-day plan** sends the six answers to `POST /pla
 
 Signed-in members can list their monthly bills at `/my-bills`: a name, an optional amount, the day of the month it's due and whether it's on autopay. The page sorts bills by what needs attention (past due, due today, due this week, coming up, paid), totals the month, and lets members mark a bill paid for the month. A bill due on the 31st is due on the last day of shorter months. Names that look like account numbers are refused, and bills are private to each member. The rules are in `app/bills.py`; the table is `member_bills`. Like the other member features, it turns on once sign-in is set up.
 
+## Earned100 Plus (hidden until launch)
+
+Plus is an optional paid membership. The `PLUS_MODE` app setting in Azure controls it:
+
+- unset or `off`: Plus is hidden and no Plus feature runs. This is the default.
+- `test`: only members with Plus see Plus features, and nobody else sees any mention of Plus. The owner (`OWNER_EMAIL`) always has Plus, so this mode lets the owner try everything privately.
+- `on`: Plus features run for Plus members, and other members see a short "coming soon" note.
+
+Payments aren't set up yet. The `member_plans` table records who has Plus and never holds payment details.
+
+### Bill reminder emails (Plus)
+
+Plus members can turn on reminder emails from their bills page and choose 1, 3, 5 or 7 days' notice. Each day at 8 AM Pacific, `.github/workflows/bill_reminders.yml` calls the owner-only `POST /bills/reminders/send?confirm=yes`. Each member gets at most one email a day, listing unpaid bills due within their window. Each bill's due date is reminded only once, and paid and late bills are skipped. Without `confirm=yes`, the page only reports how many emails would go out. Logs never hold addresses or bill names.
+
 ## Protection checkup
 
 `/protect` is a public checklist of one-time steps that protect what people have built: two-step sign-in, unique passwords and bank alerts; free credit reports and a credit freeze; an emergency fund and insurance; beneficiaries and a will; and scam-proofing. The items live in `app/protect.py`. Each one can be ticked as done or marked "Doesn't apply to me", and the ticks are kept only in the visitor's browser (localStorage). Outside links go only to AnnualCreditReport.com, the FTC's credit freeze guide and IdentityTheft.gov.

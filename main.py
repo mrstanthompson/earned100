@@ -1,4 +1,5 @@
 import os
+import time
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from fastapi import FastAPI
@@ -27,6 +28,10 @@ from app.models.saved_score import SavedScore
 from app.models.member_goal import MemberGoal, GoalEntry
 from app.models.member_bill import MemberBill
 from app import bills as member_bills
+from app.models.member_plan import MemberPlan
+from app.models.bill_reminder import BillReminderSetting, BillReminderSent
+from app import plus
+from app import bill_reminders
 from app import goals as member_goals
 from app import history
 from app import checkins
@@ -2202,12 +2207,14 @@ def _bills_view(member, error=None, values=None, status_code=200):
     db = SessionLocal()
     try:
         mine = _my_bills(db, member[0])
+        reminder_box = _reminder_box(db, member)
     except Exception as exc:
         print(f"Bills page could not reach the database: {db_error_summary(exc)}")
         return HTMLResponse(pages.reminder_error_page(), status_code=503)
     finally:
         db.close()
-    return HTMLResponse(pages.bills_page(mine, date.today(), error, values), status_code=status_code)
+    return HTMLResponse(pages.bills_page(mine, date.today(), error, values, reminder_box),
+                        status_code=status_code)
 
 
 @app.get("/my-bills", response_class=HTMLResponse)
@@ -2281,7 +2288,9 @@ def bill_delete(bill_id: int, request: Request):
     db = SessionLocal()
     try:
         # Members can delete only their own bills.
-        db.query(MemberBill).filter(MemberBill.id == bill_id, MemberBill.user_id == member[0]).delete()
+        deleted = db.query(MemberBill).filter(MemberBill.id == bill_id, MemberBill.user_id == member[0]).delete()
+        if deleted:
+            db.query(BillReminderSent).filter(BillReminderSent.bill_id == bill_id).delete()
         db.commit()
     except Exception as exc:
         db.rollback()
@@ -2290,6 +2299,126 @@ def bill_delete(bill_id: int, request: Request):
     finally:
         db.close()
     return RedirectResponse("/my-bills", status_code=303)
+
+
+# ---- Earned100 Plus: bill reminder emails ----------------------------------
+# Hidden until PLUS_MODE is "test" or "on". Plus members choose to get an
+# email a few days before each unpaid bill is due. Logs never hold
+# addresses or bill names.
+
+def _plan_dict(row):
+    return {"status": row.status, "ends_at": row.ends_at or 0} if row else None
+
+
+def member_has_plus(db, member):
+    if plus.mode() == plus.OFF:
+        return False
+    row = db.query(MemberPlan).filter(MemberPlan.user_id == member[0]).first()
+    return plus.has_plus(_plan_dict(row), auth.now(), is_owner=is_site_owner(member[1]))
+
+
+def _reminder_box(db, member):
+    """What the bills page shows about reminders, or None to show nothing."""
+    if plus.mode() == plus.OFF:
+        return None
+    if not member_has_plus(db, member):
+        return {"plus": False} if plus.show_plus_note() else None
+    setting = db.query(BillReminderSetting).filter(BillReminderSetting.user_id == member[0]).first()
+    return {"plus": True, "enabled": bool(setting and setting.enabled),
+            "days": setting.days_before if setting else bill_reminders.DEFAULT_DAYS}
+
+
+@app.post("/my-bills/reminders")
+def bill_reminder_setting(request: Request, enabled: str = Form(""), days: str = Form("")):
+    member = current_member_record(request)
+    if not member:
+        return RedirectResponse("/signin", status_code=303)
+    if plus.mode() == plus.OFF:
+        raise HTTPException(status_code=404)
+    db = SessionLocal()
+    try:
+        if not member_has_plus(db, member):
+            return RedirectResponse("/my-bills", status_code=303)
+        setting = db.query(BillReminderSetting).filter(BillReminderSetting.user_id == member[0]).first()
+        if not setting:
+            setting = BillReminderSetting(user_id=member[0], enabled=0,
+                                          days_before=bill_reminders.DEFAULT_DAYS, updated_at=auth.now())
+            db.add(setting)
+        setting.enabled = 1 if enabled == "1" else 0
+        setting.days_before = bill_reminders.clean_days(days)
+        setting.updated_at = auth.now()
+        db.commit()
+    except Exception as exc:
+        db.rollback()
+        print(f"Bill reminder setting could not reach the database: {db_error_summary(exc)}")
+        return HTMLResponse(pages.reminder_error_page(), status_code=503)
+    finally:
+        db.close()
+    return RedirectResponse("/my-bills", status_code=303)
+
+
+@app.post("/bills/reminders/send", dependencies=ADMIN_ONLY)
+def bill_reminders_send(confirm: str = ""):
+    """Send today's bill reminder emails (owner's key; run daily by a
+    GitHub workflow). Without ?confirm=yes it only reports counts."""
+    if plus.mode() == plus.OFF:
+        return {"skipped": "Plus is off"}
+    if not create_missing_tables():
+        return {"error": "database not set up"}
+    today = date.today()
+    now = auth.now()
+    db = SessionLocal()
+    planned = []
+    try:
+        settings = db.query(BillReminderSetting).filter(BillReminderSetting.enabled == 1).all()
+        for setting in settings:
+            user = db.query(User).filter(User.id == setting.user_id).first()
+            if not user or not user.email or not member_has_plus(db, (user.id, user.email)):
+                continue
+            mine = _my_bills(db, user.id)
+            if not mine:
+                continue
+            ids = [b["id"] for b in mine]
+            sent = {(r.bill_id, r.due_date) for r in
+                    db.query(BillReminderSent).filter(BillReminderSent.bill_id.in_(ids)).all()}
+            pairs = bill_reminders.bills_to_remind(mine, today, setting.days_before, sent)
+            if pairs:
+                planned.append((user.email, pairs))
+    except Exception as exc:
+        print(f"Bill reminders could not reach the database: {db_error_summary(exc)}")
+        db.close()
+        return {"error": "database unavailable"}
+
+    if confirm != "yes":
+        db.close()
+        return {"would_email": min(len(planned), mailer.MAX_PER_RUN),
+                "bills": sum(len(p) for _, p in planned)}
+
+    api_key = os.environ.get("RESEND_API_KEY", "")
+    if not api_key:
+        db.close()
+        return {"error": "RESEND_API_KEY is not set"}
+
+    sent_count = failed = 0
+    try:
+        for email, pairs in planned[:mailer.MAX_PER_RUN]:
+            if mailer.send_via_resend(email, bill_reminders.build_email(pairs, today), api_key):
+                sent_count += 1
+                for bill, due in pairs:
+                    db.add(BillReminderSent(bill_id=bill["id"], due_date=due.isoformat(), sent_at=now))
+                db.commit()
+            else:
+                failed += 1
+            time.sleep(mailer.PAUSE_SECONDS)
+    except Exception as exc:
+        db.rollback()
+        print(f"Bill reminders stopped early: {db_error_summary(exc)}")
+    finally:
+        db.close()
+    result = {"emailed": sent_count, "failed": failed,
+              "not_sent_over_limit": max(0, len(planned) - mailer.MAX_PER_RUN)}
+    print(f"Bill reminders: {result}")
+    return result
 
 
 @app.get("/calculators/budget", response_class=HTMLResponse)
