@@ -438,6 +438,10 @@ def privacy_page():
     <li>Bills are private to you. You can delete a bill any time.</li>
     <li>If you have Earned100 Plus and turn on bill reminders, we email you a few days before each unpaid bill is due, and save which due dates we've reminded you about so you never get the same reminder twice. You can turn reminders off any time on your bills page.</li>
   </ul>
+  <h2>Site counts</h2>
+  <ul>
+    <li>We count how many assessments are finished and how many 30-day plans are made each day. Each count is a single number for the day, with no answers and nothing about who did it.</li>
+  </ul>
   <h2>Weekly check-ins</h2>
   <ul>
     <li>If you do a weekly check-in, we save your answers, the step you picked and any note you write, along with the week. Nothing else.</li>
@@ -772,7 +776,8 @@ def signin_unavailable_page():
 
 
 def account_page(email, my_posts=None, owner=False, checkin=None, scores=None, goals=None, bills=None):
-    review = '<p><a class="btn secondary" href="/wins/review">Review waiting posts</a></p>' if owner else ""
+    review = ('<p><a class="btn secondary" href="/wins/review">Review waiting posts</a> '
+              '<a class="btn secondary" href="/owner/stats">Site stats</a></p>') if owner else ""
     body = f"""
 <section>
   <h1>Your account</h1>
@@ -2026,3 +2031,40 @@ def budget_page(values=None, result=None, error=None):
 # the 1, with four teeth that grow longer, one per level (Starting,
 # Steadying, Building, Thriving). Served at /favicon.svg.
 FAVICON_SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="4 -3 112 112"><circle cx="30" cy="50" r="15" fill="none" stroke="#1F4D3A" stroke-width="8"></circle><circle cx="54" cy="50" r="15" fill="none" stroke="#1F4D3A" stroke-width="8"></circle><path d="M69 50 H108" stroke="#1F4D3A" stroke-width="9" stroke-linecap="round"></path><rect x="78" y="54" width="6" height="6" rx="2" fill="#B9D8C3"></rect><rect x="86" y="54" width="6" height="11" rx="2" fill="#7FB394"></rect><rect x="94" y="54" width="6" height="16" rx="2" fill="#1F4D3A"></rect><rect x="102" y="54" width="6" height="21" rx="2" fill="#E3A83B"></rect></svg>'
+
+
+# ---- Owner stats ---------------------------------------------------------------
+
+from app import stats as _stats
+
+
+def owner_stats_page(daily, week, month, ever, people):
+    names = list(_stats.COUNTED)
+    head = "".join(f"<th style=\"text-align:right;padding:6px 10px\">{escape(_stats.COUNTED[n])}</th>" for n in names)
+    rows = "".join(
+        f"<tr><td style=\"padding:6px 10px\">{escape(day)}</td>"
+        + "".join(f"<td style=\"text-align:right;padding:6px 10px\">{c[n]}</td>" for n in names) + "</tr>"
+        for day, c in daily)
+    tiles = "".join(
+        f'<div class="card"><h3>{escape(_stats.COUNTED[n])}</h3>'
+        f'<p><b class="big">{week[n]}</b> in the last 7 days</p>'
+        f'<p class="note">{month[n]} in the last 30 days · {ever[n]} since counting began</p></div>'
+        for n in names)
+    totals = "".join(f"<tr><td style=\"padding:6px 10px\">{escape(k)}</td>"
+                     f"<td style=\"text-align:right;padding:6px 10px\">{v}</td></tr>" for k, v in people.items())
+    body = f"""
+<section>
+  <h1>Site stats</h1>
+  <p class="lead">Only you can see this page. Counts are plain numbers, with no answers and nothing about who did what.</p>
+</section>
+<section class="grid">{tiles}</section>
+<section class="card">
+  <h2>By day (Pacific time)</h2>
+  <table style="border-collapse:collapse;width:100%"><tr><th style="text-align:left;padding:6px 10px">Day</th>{head}</tr>{rows}</table>
+  <p class="note">Counting started when this page was added, so earlier days show 0.</p>
+</section>
+<section class="card">
+  <h2>Members and saved data</h2>
+  <table style="border-collapse:collapse;width:100%">{totals}</table>
+</section>"""
+    return layout("Site stats", body)

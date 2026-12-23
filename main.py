@@ -37,6 +37,8 @@ from app import history
 from app import checkins
 from app import plan as action_plan
 from app import learn as learn_library
+from app.models.daily_count import DailyCount
+from app import stats as site_stats
 from sqlalchemy import func
 from app import wins
 from fastapi.responses import PlainTextResponse
@@ -1037,6 +1039,7 @@ def results(
             status_code=400,
         )
 
+    count_event("assessment")
     if current_member(request):
         save = "member"
     elif signin_enabled():
@@ -1570,6 +1573,64 @@ def _owner_or_404(request):
         raise HTTPException(status_code=404)
 
 
+# ---- Owner stats -------------------------------------------------------------
+# Plain daily counts, like assessments finished. No answers, addresses or
+# anything else about who did it. Only the owner can see the stats page.
+
+def count_event(name):
+    """Add one to today's count. Never stops the page if it fails."""
+    if name not in site_stats.COUNTED or not os.environ.get("DATABASE_URL") or not create_missing_tables():
+        return
+    day = site_stats.today_pacific().isoformat()
+    db = SessionLocal()
+    try:
+        for _ in range(2):
+            updated = (db.query(DailyCount).filter(DailyCount.day == day, DailyCount.name == name)
+                       .update({DailyCount.count: DailyCount.count + 1}, synchronize_session=False))
+            if updated:
+                db.commit()
+                return
+            try:
+                db.add(DailyCount(day=day, name=name, count=1))
+                db.commit()
+                return
+            except Exception:
+                db.rollback()   # another visitor added today's row first; try the update again
+    except Exception as exc:
+        db.rollback()
+        print(f"Daily count could not reach the database: {db_error_summary(exc)}")
+    finally:
+        db.close()
+
+
+@app.get("/owner/stats", response_class=HTMLResponse)
+def owner_stats(request: Request):
+    _owner_or_404(request)
+    if not create_missing_tables():
+        return HTMLResponse(pages.reminder_error_page(), status_code=503)
+    today = site_stats.today_pacific()
+    db = SessionLocal()
+    try:
+        counts = {(r.day, r.name): r.count for r in db.query(DailyCount).all()}
+        people = {
+            "Members": db.query(User).count(),
+            "Saved scores": db.query(SavedScore).count(),
+            "Weekly check-ins": db.query(WeeklyCheckin).count(),
+            "Savings goals": db.query(MemberGoal).count(),
+            "Bills tracked": db.query(MemberBill).count(),
+            "Monthly reminder signups": db.query(Subscriber).count(),
+            "Wins waiting for review": db.query(WinPost).filter(WinPost.status == wins.PENDING).count(),
+        }
+    except Exception as exc:
+        print(f"Owner stats could not reach the database: {db_error_summary(exc)}")
+        return HTMLResponse(pages.reminder_error_page(), status_code=503)
+    finally:
+        db.close()
+    return HTMLResponse(pages.owner_stats_page(
+        site_stats.daily_rows(counts, today), site_stats.totals(counts, today, 7),
+        site_stats.totals(counts, today, 30), site_stats.all_time(counts), people))
+
+
 @app.get("/wins/review", response_class=HTMLResponse)
 def win_review(request: Request):
     _owner_or_404(request)
@@ -1827,6 +1888,7 @@ def plan_new(
         result, days = action_plan.build_plan(answers)
     except ValueError:
         return RedirectResponse("/assessment", status_code=303)
+    count_event("plan")
     return pages.plan_page(result, days)
 
 
