@@ -6,6 +6,7 @@ from datetime import date, datetime, timedelta, timezone
 COUNTED = {
     "assessment": "Assessments finished",
     "plan": "30-day plans made",
+    "card_view": "Shared score cards opened",
 }
 DAYS_SHOWN = 14
 

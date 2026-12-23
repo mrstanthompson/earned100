@@ -41,6 +41,7 @@ from app import plan as action_plan
 from app import learn as learn_library
 from app.models.daily_count import DailyCount
 from app import stats as site_stats
+from app import share
 from sqlalchemy import func
 from app import wins
 from fastapi.responses import PlainTextResponse
@@ -2630,6 +2631,30 @@ async def budget_result(request: Request):
     except ValueError as exc:
         return HTMLResponse(pages.budget_page(values, error=str(exc)), status_code=400)
     return pages.budget_page(values, calc.budget_plan(pay, needs, wants, savings))
+
+
+# ---- Shareable score card ---------------------------------------------------
+# Public. The link holds only a score number; nothing about the person.
+
+OG_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "app", "static", "og")
+
+
+@app.get("/card", response_class=HTMLResponse)
+def score_card(score: str = ""):
+    value = share.clean_score(score)
+    if value is None:
+        return RedirectResponse("/assessment", status_code=303)
+    count_event("card_view")
+    return pages.card_page(share.card(value))
+
+
+@app.get("/og/{name}.png")
+def og_image(name: str):
+    if name not in {n.lower() for n in share.LEVEL_NAMES}:
+        raise HTTPException(status_code=404)
+    with open(os.path.join(OG_DIR, f"{name}.png"), "rb") as fh:
+        data = fh.read()
+    return Response(data, media_type="image/png", headers={"Cache-Control": "public, max-age=86400"})
 
 
 # ---- Logo for the browser tab ----------------------------------------------

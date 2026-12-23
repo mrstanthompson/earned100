@@ -26,6 +26,8 @@ PUBLIC = {
     ("get", "/wins/review"), ("post", "/wins/{post_id}/approve"), ("post", "/wins/{post_id}/decline"),
     # Owner stats: needs the owner's sign-in.
     ("get", "/owner/stats"),
+    # Shareable score card: public; holds only a score number.
+    ("get", "/card"), ("get", "/og/{name}.png"),
     # Cheers and replies: reading is public; cheering and replying need a member; review needs the owner.
     ("get", "/wins/{post_id}"), ("post", "/wins/{post_id}/cheer"), ("post", "/wins/{post_id}/replies"),
     ("post", "/wins/replies/{reply_id}/delete"),

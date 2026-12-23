@@ -123,7 +123,7 @@ footer.site .wordmark span { font-family: Inter, sans-serif; color: var(--gold);
 """
 
 
-def layout(title, body, description=DEFAULT_DESCRIPTION):
+def layout(title, body, description=DEFAULT_DESCRIPTION, head=""):
     return f"""<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -136,6 +136,7 @@ def layout(title, body, description=DEFAULT_DESCRIPTION):
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>{STYLE}</style>
+{head}
 </head>
 <body>
 <header class="site"><div class="wrap">
@@ -334,6 +335,8 @@ def results_page(result, signup=False, save=None, answers=None):
   <p><span class="level">{escape(result["level"])}</span></p>
   <p>{escape(result["level_meaning"])}</p>
   <p id="change" class="note"></p>
+  <p><a class="btn secondary" href="/card?score={score}">Share my score card</a></p>
+  <p class="note">Your card shows only your score and level, never your answers.</p>
 </section>
 
 <section>{moves_html}<p class="note">Going through a hard money moment right now? <a href="/first-aid">Start with money first aid</a>.</p></section>
@@ -429,7 +432,8 @@ def privacy_page():
   </ul>
   <h2>Site counts</h2>
   <ul>
-    <li>We count how many assessments are finished and how many 30-day plans are made each day. Each count is a single number for the day, with no answers and nothing about who did it.</li>
+    <li>We count how many assessments are finished, how many 30-day plans are made and how many shared score cards are opened each day. Each count is a single number for the day, with no answers and nothing about who did it.</li>
+    <li>If you share a score card, its link holds only your score number. Your answers, email and name are never part of it.</li>
   </ul>
   <h2>Savings goals</h2>
   <ul>
@@ -2151,3 +2155,91 @@ def report_page(r, months, email_on):
 def _month_name(m):
     import calendar as _cal
     return _cal.month_name[m]
+
+
+# ---- Shareable score card ---------------------------------------------------
+
+def card_page(c):
+    data = json.dumps({"score": c["score"], "level": c["level"], "step": c["step"],
+                       "url": c["url"], "text": c["text"]})
+    data = data.replace("<", "\\u003c").replace(">", "\\u003e").replace("&", "\\u0026")
+    title = f"An Earned100 score of {c['score']}: {c['level']}"
+    head = f"""<meta property="og:type" content="website">
+<meta property="og:title" content="{escape(f"My Earned100 score: {c['score']} out of 100")}">
+<meta property="og:description" content="{escape(f"I'm {c['level']}. Get your free financial health score in 2 minutes.")}">
+<meta property="og:image" content="{escape(c['image'])}">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:url" content="{escape(c['url'])}">
+<meta name="twitter:card" content="summary_large_image">"""
+    body = f"""
+<section class="center">
+  <h1>Earned100 score: {c['score']}</h1>
+  <p><span class="level">{escape(c['level'])}</span></p>
+  <p>{escape(c['meaning'])}</p>
+  <canvas id="card" width="1200" height="630" style="width:100%;max-width:720px;border-radius:16px;border:1px solid var(--line)" aria-label="Score card picture"></canvas>
+  <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:14px">
+    <button class="btn" type="button" id="share">Share</button>
+    <a class="btn secondary" id="download" download="earned100-score.png" href="#">Save picture</a>
+    <button class="btn secondary" type="button" id="copy">Copy link</button>
+  </div>
+  <p id="status" class="note" role="status"></p>
+  <p class="note">The card shows only a score and level. No answers, names or email addresses.</p>
+</section>
+<section class="promise center">
+  <h2>Where do you stand?</h2>
+  <p>Six questions, about 2 minutes, and nothing to sign up for.</p>
+  <p><a class="btn" href="/assessment">Get your free score</a></p>
+</section>
+<script type="application/json" id="card-data">{data}</script>
+<script>
+(function () {{
+  var d = JSON.parse(document.getElementById("card-data").textContent);
+  var cv = document.getElementById("card"), ctx = cv.getContext("2d");
+  var status = document.getElementById("status");
+  var names = ["Starting", "Steadying", "Building", "Thriving"];
+  var shades = ["#B9D8C3", "#7FB394", "#1F4D3A", "#E3A83B"];
+  function draw() {{
+    ctx.fillStyle = "#FAF6EE"; ctx.fillRect(0, 0, 1200, 630);
+    ctx.fillStyle = "#17261F"; ctx.font = "700 56px Fraunces, Georgia, serif";
+    ctx.fillText("Earned", 70, 110);
+    var w = ctx.measureText("Earned").width;
+    ctx.fillStyle = "#B07A1E"; ctx.fillText("100", 70 + w, 110);
+    ctx.fillStyle = "#4D5A53"; ctx.font = "500 34px Inter, Arial, sans-serif";
+    ctx.fillText("My financial health score", 70, 200);
+    ctx.fillStyle = "#1F4D3A"; ctx.font = "700 150px Fraunces, Georgia, serif";
+    ctx.fillText(String(d.score), 70, 345);
+    var sw = ctx.measureText(String(d.score)).width;
+    ctx.fillStyle = "#4D5A53"; ctx.font = "500 40px Inter, Arial, sans-serif";
+    ctx.fillText("out of 100  \u00b7  " + d.level, 90 + sw, 345);
+    for (var i = 0; i < 4; i++) {{
+      var x = 70 + i * 264;
+      ctx.fillStyle = i <= d.step ? shades[i] : "#ECE6D8";
+      ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x, 420, 250, 22, 11) : ctx.rect(x, 420, 250, 22); ctx.fill();
+      ctx.fillStyle = i === d.step ? "#17261F" : "#6B7770";
+      ctx.font = (i === d.step ? "700" : "500") + " 26px Inter, Arial, sans-serif";
+      ctx.fillText(names[i], x, 482);
+    }}
+    ctx.fillStyle = "#17261F"; ctx.font = "500 28px Inter, Arial, sans-serif";
+    ctx.fillText("Get your free score in 2 minutes at earned100.com", 70, 575);
+    document.getElementById("download").href = cv.toDataURL("image/png");
+  }}
+  (document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve()).then(draw, draw);
+  document.getElementById("copy").addEventListener("click", function () {{
+    if (navigator.clipboard) {{
+      navigator.clipboard.writeText(d.url).then(function () {{ status.textContent = "Link copied."; }},
+        function () {{ status.textContent = "Copy this link: " + d.url; }});
+    }} else {{ status.textContent = "Copy this link: " + d.url; }}
+  }});
+  document.getElementById("share").addEventListener("click", function () {{
+    if (!navigator.share) {{ status.textContent = "Sharing isn't available here. Save the picture or copy the link instead."; return; }}
+    cv.toBlob(function (blob) {{
+      var file = blob ? new File([blob], "earned100-score.png", {{type: "image/png"}}) : null;
+      var payload = {{title: "My Earned100 score", text: d.text, url: d.url}};
+      if (file && navigator.canShare && navigator.canShare({{files: [file]}})) payload.files = [file];
+      navigator.share(payload).catch(function () {{}});
+    }}, "image/png");
+  }});
+}})();
+</script>"""
+    return layout(title, body, f"An Earned100 financial health score of {c['score']} out of 100. Get your own free score in 2 minutes.", head)
