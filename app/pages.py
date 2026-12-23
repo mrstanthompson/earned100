@@ -427,6 +427,10 @@ def privacy_page():
     <li>If you're signed in and press Save on your results, we save your score, your level, the points for each area and the date. We never save your answers.</li>
     <li>Saved scores are private to you. You can delete one or all of them any time from your progress page.</li>
   </ul>
+  <h2>Site counts</h2>
+  <ul>
+    <li>We count how many assessments are finished and how many 30-day plans are made each day. Each count is a single number for the day, with no answers and nothing about who did it.</li>
+  </ul>
   <h2>Savings goals</h2>
   <ul>
     <li>If you set a savings goal, we save its name, kind, target amount, target date and the amounts you add.</li>
@@ -792,6 +796,7 @@ def account_page(email, my_posts=None, owner=False, checkin=None, scores=None, g
   <h2>Your posts</h2>
   {_my_posts(my_posts or [])}
   {review}
+  {_owner_stats_link(owner)}
 </section>
 <section>
   <form action="/signout" method="post"><button class="btn secondary" type="submit">Sign out</button></form>
@@ -809,6 +814,47 @@ def signed_out_page():
 </section>
 """
     return layout("Signed out", body)
+
+
+# ---- Owner stats ---------------------------------------------------------------
+
+from app import stats as _stats
+
+
+def _owner_stats_link(owner):
+    return '<p><a class="btn secondary" href="/owner/stats">Site stats</a></p>' if owner else ""
+
+
+def owner_stats_page(daily, week, month, ever, people):
+    names = list(_stats.COUNTED)
+    head = "".join(f"<th style=\"text-align:right;padding:6px 10px\">{escape(_stats.COUNTED[n])}</th>" for n in names)
+    rows = "".join(
+        f"<tr><td style=\"padding:6px 10px\">{escape(day)}</td>"
+        + "".join(f"<td style=\"text-align:right;padding:6px 10px\">{c[n]}</td>" for n in names) + "</tr>"
+        for day, c in daily)
+    tiles = "".join(
+        f'<div class="card"><h3>{escape(_stats.COUNTED[n])}</h3>'
+        f'<p><b class="big">{week[n]}</b> in the last 7 days</p>'
+        f'<p class="note">{month[n]} in the last 30 days · {ever[n]} since counting began</p></div>'
+        for n in names)
+    totals = "".join(f"<tr><td style=\"padding:6px 10px\">{escape(k)}</td>"
+                     f"<td style=\"text-align:right;padding:6px 10px\">{v}</td></tr>" for k, v in people.items())
+    body = f"""
+<section>
+  <h1>Site stats</h1>
+  <p class="lead">Only you can see this page. Counts are plain numbers, with no answers and nothing about who did what.</p>
+</section>
+<section class="grid">{tiles}</section>
+<section class="card">
+  <h2>By day (Pacific time)</h2>
+  <table style="border-collapse:collapse;width:100%"><tr><th style="text-align:left;padding:6px 10px">Day</th>{head}</tr>{rows}</table>
+  <p class="note">Counting started when this page was added, so earlier days show 0.</p>
+</section>
+<section class="card">
+  <h2>Members and saved data</h2>
+  <table style="border-collapse:collapse;width:100%">{totals}</table>
+</section>"""
+    return layout("Site stats", body)
 
 
 # ---- Wins wall ---------------------------------------------------------------

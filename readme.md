@@ -145,6 +145,10 @@ Plus members can turn on reminder emails from their bills page and choose 1, 3, 
 
 `/first-aid` is a public page with calm steps for four hard moments: a lost job, a surprise bill, falling behind on bills and a scam. It links only to free government and nonprofit help (211, NFCC nonprofit credit counseling, USA.gov financial hardship help, the CFPB complaint page, ReportFraud.ftc.gov and the 988 Lifeline). It has no form and saves nothing. The footer, the home page and the results page link to it.
 
+## Owner stats
+
+When signed in with an `OWNER_EMAIL` address, the account page links to `/owner/stats`. It shows how many assessments were finished and 30-day plans made each day (Pacific time), plus totals of members, saved scores, check-ins, goals, bills and reminder signups. The `daily_counts` table holds one number per day for each count, with no answers and nothing about who did it. Counting starts when this page is deployed.
+
 ## Brand
 
 Colors: Evergreen #1F4D3A, Deep Pine #17261F, Honey #E3A83B, Mint #CFE6D6, Cream #FAF6EE, Honey dark #A86A12. Fonts: Fraunces for headings and Inter for text, loaded from Google Fonts (the Privacy page says so). The growth-ring logo is inline SVG in `pages.layout`. Levels: Starting 0–24, Steadying 25–49, Building 50–74, Thriving 75–100.
