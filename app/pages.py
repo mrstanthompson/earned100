@@ -427,6 +427,10 @@ def privacy_page():
     <li>If you're signed in and press Save on your results, we save your score, your level, the points for each area and the date. We never save your answers.</li>
     <li>Saved scores are private to you. You can delete one or all of them any time from your progress page.</li>
   </ul>
+  <h2>Site counts</h2>
+  <ul>
+    <li>We count how many assessments are finished and how many 30-day plans are made each day. Each count is a single number for the day, with no answers and nothing about who did it.</li>
+  </ul>
   <h2>Savings goals</h2>
   <ul>
     <li>If you set a savings goal, we save its name, kind, target amount, target date and the amounts you add.</li>
@@ -437,10 +441,6 @@ def privacy_page():
     <li>If you add a bill, we save its name, amount, due day, whether it's on autopay and the month you last marked it paid. We never ask for account numbers.</li>
     <li>Bills are private to you. You can delete a bill any time.</li>
     <li>If you have Earned100 Plus and turn on bill reminders, we email you a few days before each unpaid bill is due, and save which due dates we've reminded you about so you never get the same reminder twice. You can turn reminders off any time on your bills page.</li>
-  </ul>
-  <h2>Site counts</h2>
-  <ul>
-    <li>We count how many assessments are finished and how many 30-day plans are made each day. Each count is a single number for the day, with no answers and nothing about who did it.</li>
   </ul>
   <h2>Weekly check-ins</h2>
   <ul>
@@ -776,8 +776,7 @@ def signin_unavailable_page():
 
 
 def account_page(email, my_posts=None, owner=False, checkin=None, scores=None, goals=None, bills=None):
-    review = ('<p><a class="btn secondary" href="/wins/review">Review waiting posts</a> '
-              '<a class="btn secondary" href="/owner/stats">Site stats</a></p>') if owner else ""
+    review = '<p><a class="btn secondary" href="/wins/review">Review waiting posts</a></p>' if owner else ""
     body = f"""
 <section>
   <h1>Your account</h1>
@@ -797,6 +796,7 @@ def account_page(email, my_posts=None, owner=False, checkin=None, scores=None, g
   <h2>Your posts</h2>
   {_my_posts(my_posts or [])}
   {review}
+  {_owner_stats_link(owner)}
 </section>
 <section>
   <form action="/signout" method="post"><button class="btn secondary" type="submit">Sign out</button></form>
@@ -819,6 +819,10 @@ def signed_out_page():
 # ---- Owner stats ---------------------------------------------------------------
 
 from app import stats as _stats
+
+
+def _owner_stats_link(owner):
+    return '<p><a class="btn secondary" href="/owner/stats">Site stats</a></p>' if owner else ""
 
 
 def owner_stats_page(daily, week, month, ever, people):
