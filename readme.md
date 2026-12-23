@@ -137,10 +137,6 @@ Payments aren't set up yet. The `member_plans` table records who has Plus and ne
 
 Plus members can turn on reminder emails from their bills page and choose 1, 3, 5 or 7 days' notice. Each day at 8 AM Pacific, `.github/workflows/bill_reminders.yml` calls the owner-only `POST /bills/reminders/send?confirm=yes`. Each member gets at most one email a day, listing unpaid bills due within their window. Each bill's due date is reminded only once, and paid and late bills are skipped. Without `confirm=yes`, the page only reports how many emails would go out. Logs never hold addresses or bill names.
 
-## Owner stats
-
-When signed in with an `OWNER_EMAIL` address, the account page links to `/owner/stats`. It shows how many assessments were finished and 30-day plans made each day (Pacific time), plus totals of members, saved scores, check-ins, goals, bills and reminder signups. The `daily_counts` table holds one number per day for each count, with no answers and nothing about who did it. Counting starts when this page is deployed.
-
 ## Protection checkup
 
 `/protect` is a public checklist of one-time steps that protect what people have built: two-step sign-in, unique passwords and bank alerts; free credit reports and a credit freeze; an emergency fund and insurance; beneficiaries and a will; and scam-proofing. The items live in `app/protect.py`. Each one can be ticked as done or marked "Doesn't apply to me", and the ticks are kept only in the visitor's browser (localStorage). Outside links go only to AnnualCreditReport.com, the FTC's credit freeze guide and IdentityTheft.gov.
@@ -148,6 +144,10 @@ When signed in with an `OWNER_EMAIL` address, the account page links to `/owner/
 ## Money first aid
 
 `/first-aid` is a public page with calm steps for four hard moments: a lost job, a surprise bill, falling behind on bills and a scam. It links only to free government and nonprofit help (211, NFCC nonprofit credit counseling, USA.gov financial hardship help, the CFPB complaint page, ReportFraud.ftc.gov and the 988 Lifeline). It has no form and saves nothing. The footer, the home page and the results page link to it.
+
+## Owner stats
+
+When signed in with an `OWNER_EMAIL` address, the account page links to `/owner/stats`. It shows how many assessments were finished and 30-day plans made each day (Pacific time), plus totals of members, saved scores, check-ins, goals, bills and reminder signups. The `daily_counts` table holds one number per day for each count, with no answers and nothing about who did it. Counting starts when this page is deployed.
 
 ## Brand
 
