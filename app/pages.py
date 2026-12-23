@@ -438,6 +438,11 @@ def privacy_page():
     <li>Bills are private to you. You can delete a bill any time.</li>
     <li>If you have Earned100 Plus and turn on bill reminders, we email you a few days before each unpaid bill is due, and save which due dates we've reminded you about so you never get the same reminder twice. You can turn reminders off any time on your bills page.</li>
   </ul>
+  <h2>Monthly report (Earned100 Plus)</h2>
+  <ul>
+    <li>Your monthly report is built from what you already saved: scores, check-ins, goals and bills. Nothing new is collected.</li>
+    <li>If you turn on report emails, we email a short summary on the 1st of each month and save which month we last sent. You can turn them off any time on your report page.</li>
+  </ul>
   <h2>Weekly check-ins</h2>
   <ul>
     <li>If you do a weekly check-in, we save your answers, the step you picked and any note you write, along with the week. Nothing else.</li>
@@ -771,7 +776,7 @@ def signin_unavailable_page():
     return layout("Earned100 accounts", body)
 
 
-def account_page(email, my_posts=None, owner=False, checkin=None, scores=None, goals=None, bills=None):
+def account_page(email, my_posts=None, owner=False, checkin=None, scores=None, goals=None, bills=None, plus=False):
     review = '<p><a class="btn secondary" href="/wins/review">Review waiting posts</a></p>' if owner else ""
     body = f"""
 <section>
@@ -783,6 +788,7 @@ def account_page(email, my_posts=None, owner=False, checkin=None, scores=None, g
   {_score_tile(scores)}
   {_goals_tile(goals)}
   {_bills_tile(bills)}
+  {_report_tile() if plus else ""}
   <div class="card"><h3>Calculators</h3><p>Plan an emergency fund or compare ways to pay off debt.</p>
     <p><a class="btn secondary" href="/calculators">Open calculators</a></p></div>
   <div class="card"><h3>Wins wall</h3><p>Share your progress and see how others are moving up.</p>
@@ -2026,3 +2032,76 @@ def budget_page(values=None, result=None, error=None):
 # the 1, with four teeth that grow longer, one per level (Starting,
 # Steadying, Building, Thriving). Served at /favicon.svg.
 FAVICON_SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="4 -3 112 112"><circle cx="30" cy="50" r="15" fill="none" stroke="#1F4D3A" stroke-width="8"></circle><circle cx="54" cy="50" r="15" fill="none" stroke="#1F4D3A" stroke-width="8"></circle><path d="M69 50 H108" stroke="#1F4D3A" stroke-width="9" stroke-linecap="round"></path><rect x="78" y="54" width="6" height="6" rx="2" fill="#B9D8C3"></rect><rect x="86" y="54" width="6" height="11" rx="2" fill="#7FB394"></rect><rect x="94" y="54" width="6" height="16" rx="2" fill="#1F4D3A"></rect><rect x="102" y="54" width="6" height="21" rx="2" fill="#E3A83B"></rect></svg>'
+
+
+# ---- Earned100 Plus: monthly progress report --------------------------------
+
+from app import report as _report
+
+
+def _report_tile():
+    return ('<div class="card"><h3>Monthly report <span class="note">Plus</span></h3>'
+            '<p>Your score, check-ins, goals and bills for the month, with your next three steps.</p>'
+            '<p><a class="btn" href="/my-report">See my report</a></p></div>')
+
+
+def report_locked_page(show_note):
+    note = ("<p>Monthly progress reports are part of Earned100 Plus, which is coming soon. "
+            "Every free tool stays free.</p>" if show_note else "<p>This page isn't available yet.</p>")
+    body = f"""
+<section>
+  <h1>Monthly report</h1>
+  {note}
+  <p><a class="btn secondary" href="/account">Back to your account</a></p>
+</section>"""
+    return layout("Monthly report", body)
+
+
+def report_page(r, months, email_on):
+    lines = "".join(f"<li>{escape(line)}</li>" for line in _report.highlights(r))
+    steps = "".join(
+        f'<li><strong>{escape(s["area"])}:</strong> {escape(s["text"])}'
+        + (f' <a href="{escape(s["link"])}">{escape(s["words"])}</a>' if s["link"] else "")
+        + "</li>"
+        for s in r["steps"]) or '<li><a href="/assessment">Take the assessment</a> and save your score to get steps made for you.</li>'
+    picker = "".join(
+        f'<option value="{_report.month_key(y, m)}"{" selected" if _report.month_key(y, m) == r["key"] else ""}>'
+        f'{escape(_month_name(m))} {y}</option>' for y, m in months)
+    email_state = ("On. We'll email you a short summary on the 1st of each month."
+                   if email_on else "Off. Turn it on to get a short summary on the 1st of each month.")
+    body = f"""
+<section>
+  <h1>Your {escape(r["label"])} report</h1>
+  <p class="lead">{escape(_report.score_line(r))}</p>
+  <form action="/my-report" method="get" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+    <label>Month <select name="month">{picker}</select></label>
+    <button class="btn secondary" type="submit">Show</button>
+  </form>
+</section>
+<section class="card">
+  <h2>This month at a glance</h2>
+  <ul>{lines}</ul>
+</section>
+<section class="card">
+  <h2>Your next three steps</h2>
+  <p class="note">From the areas of your newest saved score with the most points still to earn.</p>
+  <ol>{steps}</ol>
+</section>
+<section class="card">
+  <h3>Report by email</h3>
+  <p>{escape(email_state)}</p>
+  <form action="/my-report/email" method="post">
+    <input type="hidden" name="enabled" value="{"0" if email_on else "1"}">
+    <button class="btn secondary" type="submit">{"Turn report emails off" if email_on else "Turn report emails on"}</button>
+  </form>
+  <p class="note">The email holds only your score and check-in count, with a link back here. Your report is private to you.</p>
+</section>
+<section>
+  <p class="note">Earned100 offers education and encouragement, not financial advice.</p>
+</section>"""
+    return layout(f"Your {r['label']} report", body)
+
+
+def _month_name(m):
+    import calendar as _cal
+    return _cal.month_name[m]
