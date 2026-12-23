@@ -13,7 +13,8 @@ from app import learn, pages
 MAIN = pathlib.Path(__file__).resolve().parents[1].joinpath("main.py").read_text()
 SITE = "https://earned100.com"
 TRUSTED_HOSTS = {"www.annualcreditreport.com", "consumer.ftc.gov", "www.identitytheft.gov",
-                 "reportfraud.ftc.gov", "fonts.googleapis.com", "fonts.gstatic.com"}
+                 "reportfraud.ftc.gov", "www.consumerfinance.gov", "www.fdic.gov", "www.irs.gov",
+                 "fonts.googleapis.com", "fonts.gstatic.com"}
 
 
 class GuideDataTests(unittest.TestCase):
@@ -21,7 +22,7 @@ class GuideDataTests(unittest.TestCase):
     def test_guides_are_complete_and_unique(self):
         slugs = [g["slug"] for g in learn.GUIDES]
         self.assertEqual(len(slugs), len(set(slugs)))
-        self.assertGreaterEqual(len(slugs), 8)
+        self.assertGreaterEqual(len(slugs), 16)
         for g in learn.GUIDES:
             self.assertRegex(g["slug"], r"^[a-z0-9-]+$")
             self.assertIn(g["topic"], learn.TOPICS)
