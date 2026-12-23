@@ -149,6 +149,10 @@ Plus members get `/my-report`: their score change, weekly check-ins, money added
 
 `/first-aid` is a public page with calm steps for four hard moments: a lost job, a surprise bill, falling behind on bills and a scam. It links only to free government and nonprofit help (211, NFCC nonprofit credit counseling, USA.gov financial hardship help, the CFPB complaint page, ReportFraud.ftc.gov and the 988 Lifeline). It has no form and saves nothing. The footer, the home page and the results page link to it.
 
+## Shareable score card
+
+The results page links to `/card?score=N`, a public page that shows only the score and level, with Share, Save picture and Copy link buttons and a link to the free assessment. The picture is drawn in the browser. Link previews on social sites and texts use one of four level pictures in `app/static/og/`, served at `/og/<level>.png`. The link never holds answers, names or email addresses. Opens are counted on the owner stats page.
+
 ## Owner stats
 
 When signed in with an `OWNER_EMAIL` address, the account page links to `/owner/stats`. It shows how many assessments were finished and 30-day plans made each day (Pacific time), plus totals of members, saved scores, check-ins, goals, bills and reminder signups. The `daily_counts` table holds one number per day for each count, with no answers and nothing about who did it. Counting starts when this page is deployed.

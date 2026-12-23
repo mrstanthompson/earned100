@@ -19,15 +19,15 @@ COUNTS = {("2027-01-20", "assessment"): 3, ("2027-01-14", "assessment"): 2,
 class CountTests(unittest.TestCase):
     def test_daily_rows(self):
         rows = stats.daily_rows(COUNTS, TODAY, days=7)
-        self.assertEqual(rows[0], ("2027-01-20", {"assessment": 3, "plan": 0}))
+        self.assertEqual(rows[0], ("2027-01-20", {"assessment": 3, "plan": 0, "card_view": 0}))
         self.assertEqual(rows[1][1]["plan"], 1)
         self.assertEqual(len(rows), 7)
         self.assertEqual(rows[-1][0], "2027-01-14")
 
     def test_totals(self):
-        self.assertEqual(stats.totals(COUNTS, TODAY, 7), {"assessment": 5, "plan": 1})
+        self.assertEqual(stats.totals(COUNTS, TODAY, 7), {"assessment": 5, "plan": 1, "card_view": 0})
         self.assertEqual(stats.totals(COUNTS, TODAY, 30)["assessment"], 9)
-        self.assertEqual(stats.all_time(COUNTS), {"assessment": 9, "plan": 1})
+        self.assertEqual(stats.all_time(COUNTS), {"assessment": 9, "plan": 1, "card_view": 0})
 
     def test_pacific_day(self):
         # 3 AM UTC on Jan 21 is still Jan 20 in California.
