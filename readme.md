@@ -117,7 +117,7 @@ On the results page, **Make my 30-day plan** sends the six answers to `POST /pla
 
 ## Learn library
 
-`/learn` lists short, plain-language guides, and each guide lives at `/learn/<slug>`: a starter emergency fund, how big an emergency fund should be, snowball vs. avalanche, the 50/30/20 budget, free credit reports, credit freezes, employer retirement matches and spotting scams. Each guide ends with a free Earned100 tool to try and a note that it's general education, not advice. The guides are plain data in `app/learn.py`, so adding one is a matter of adding an entry. `/sitemap.xml` lists every public page for search engines, and `/robots.txt` points to it and keeps member pages out of search results.
+`/learn` lists short, plain-language guides, and each guide lives at `/learn/<slug>`: a starter emergency fund, how big an emergency fund should be, snowball vs. avalanche, the 50/30/20 budget, free credit reports, credit freezes, employer retirement matches, spotting scams, raising a credit score, credit card minimum payments, debt collector rights, FDIC insurance, paying off a car loan early, sinking funds, getting off the paycheck-to-paycheck cycle and reading a pay stub. Facts come from official sources like the CFPB, FDIC, FTC and IRS, which the guides link to. Each guide ends with a free Earned100 tool to try and a note that it's general education, not advice. The guides are plain data in `app/learn.py`, so adding one is a matter of adding an entry. `/sitemap.xml` lists every public page for search engines, and `/robots.txt` points to it and keeps member pages out of search results.
 
 ## Bill due-date tracker
 
