@@ -32,6 +32,8 @@ from app.models.member_plan import MemberPlan
 from app.models.bill_reminder import BillReminderSetting, BillReminderSent
 from app import plus
 from app import bill_reminders
+from app import report as monthly_report
+from app.models.report_setting import ReportEmailSetting
 from app import goals as member_goals
 from app import history
 from app import checkins
@@ -1420,12 +1422,14 @@ def account(request: Request):
         scores = _my_scores(db, user_id)
         my_goals = _my_goals(db, user_id)
         my_bills = _my_bills(db, user_id)
+        has_plus = member_has_plus(db, member)
     except Exception as exc:
         print(f"Account page could not reach the database: {db_error_summary(exc)}")
-        mine, scores, my_goals, my_bills = [], [], [], []
+        mine, scores, my_goals, my_bills, has_plus = [], [], [], [], False
     finally:
         db.close()
-    return pages.account_page(email, mine, is_site_owner(email), summary, scores, my_goals, my_bills)
+    return pages.account_page(email, mine, is_site_owner(email), summary, scores, my_goals, my_bills,
+                              plus=has_plus)
 
 
 @app.post("/signout", response_class=HTMLResponse)
@@ -2480,6 +2484,130 @@ def bill_reminders_send(confirm: str = ""):
     result = {"emailed": sent_count, "failed": failed,
               "not_sent_over_limit": max(0, len(planned) - mailer.MAX_PER_RUN)}
     print(f"Bill reminders: {result}")
+    return result
+
+
+# ---- Earned100 Plus: monthly progress report -------------------------------
+# Built only from what the member already saved. Hidden while Plus is off.
+
+def _report_for(db, user_id, year, month):
+    scores = _my_scores(db, user_id)
+    weeks = [{"week_start": r.week_start, "saved": r.saved} for r in
+             db.query(WeeklyCheckin).filter(WeeklyCheckin.user_id == user_id).all()]
+    goals_list = _my_goals(db, user_id)
+    entries = [{"amount_cents": e.amount_cents, "logged_on": e.logged_on} for e in
+               db.query(GoalEntry).filter(GoalEntry.user_id == user_id).all()]
+    return monthly_report.build_report(year, month, scores, weeks, goals_list, entries,
+                                       _my_bills(db, user_id))
+
+
+@app.get("/my-report", response_class=HTMLResponse)
+def report_home(request: Request, month: str = ""):
+    member = current_member_record(request)
+    if not member:
+        return RedirectResponse("/signin", status_code=303)
+    if plus.mode() == plus.OFF:
+        raise HTTPException(status_code=404)
+    today = date.today()
+    db = SessionLocal()
+    try:
+        if not member_has_plus(db, member):
+            return HTMLResponse(pages.report_locked_page(plus.show_plus_note()))
+        year, mon = monthly_report.parse_month(month, today)
+        rep = _report_for(db, member[0], year, mon)
+        setting = db.query(ReportEmailSetting).filter(ReportEmailSetting.user_id == member[0]).first()
+    except Exception as exc:
+        print(f"Report page could not reach the database: {db_error_summary(exc)}")
+        return HTMLResponse(pages.reminder_error_page(), status_code=503)
+    finally:
+        db.close()
+    return HTMLResponse(pages.report_page(rep, monthly_report.recent_months(today),
+                                          bool(setting and setting.enabled)))
+
+
+@app.post("/my-report/email")
+def report_email_setting(request: Request, enabled: str = Form("")):
+    member = current_member_record(request)
+    if not member:
+        return RedirectResponse("/signin", status_code=303)
+    if plus.mode() == plus.OFF:
+        raise HTTPException(status_code=404)
+    db = SessionLocal()
+    try:
+        if not member_has_plus(db, member):
+            return RedirectResponse("/my-report", status_code=303)
+        setting = db.query(ReportEmailSetting).filter(ReportEmailSetting.user_id == member[0]).first()
+        if not setting:
+            setting = ReportEmailSetting(user_id=member[0], enabled=0, last_sent_month="",
+                                         updated_at=auth.now())
+            db.add(setting)
+        setting.enabled = 1 if enabled == "1" else 0
+        setting.updated_at = auth.now()
+        db.commit()
+    except Exception as exc:
+        db.rollback()
+        print(f"Report email setting could not reach the database: {db_error_summary(exc)}")
+        return HTMLResponse(pages.reminder_error_page(), status_code=503)
+    finally:
+        db.close()
+    return RedirectResponse("/my-report", status_code=303)
+
+
+@app.post("/report/send", dependencies=ADMIN_ONLY)
+def report_send(confirm: str = ""):
+    """Email last month's report to Plus members who asked for it (owner's
+    key; run on the 1st by a GitHub workflow). Without ?confirm=yes it only
+    reports counts. Each month's report goes to a member once."""
+    if plus.mode() == plus.OFF:
+        return {"skipped": "Plus is off"}
+    if not create_missing_tables():
+        return {"error": "database not set up"}
+    year, mon = monthly_report.previous_month(date.today())
+    key = monthly_report.month_key(year, mon)
+    db = SessionLocal()
+    planned = []
+    try:
+        for setting in db.query(ReportEmailSetting).filter(ReportEmailSetting.enabled == 1).all():
+            if setting.last_sent_month == key:
+                continue
+            user = db.query(User).filter(User.id == setting.user_id).first()
+            if not user or not user.email or not member_has_plus(db, (user.id, user.email)):
+                continue
+            planned.append((setting.id, user.email, _report_for(db, user.id, year, mon)))
+    except Exception as exc:
+        print(f"Monthly reports could not reach the database: {db_error_summary(exc)}")
+        db.close()
+        return {"error": "database unavailable"}
+
+    if confirm != "yes":
+        db.close()
+        return {"would_email": min(len(planned), mailer.MAX_PER_RUN), "month": key}
+
+    api_key = os.environ.get("RESEND_API_KEY", "")
+    if not api_key:
+        db.close()
+        return {"error": "RESEND_API_KEY is not set"}
+
+    sent_count = failed = 0
+    try:
+        for setting_id, email, rep in planned[:mailer.MAX_PER_RUN]:
+            if mailer.send_via_resend(email, monthly_report.build_email(rep), api_key):
+                sent_count += 1
+                row = db.query(ReportEmailSetting).filter(ReportEmailSetting.id == setting_id).first()
+                if row:
+                    row.last_sent_month = key
+                    db.commit()
+            else:
+                failed += 1
+            time.sleep(mailer.PAUSE_SECONDS)
+    except Exception as exc:
+        db.rollback()
+        print(f"Monthly reports stopped early: {db_error_summary(exc)}")
+    finally:
+        db.close()
+    result = {"emailed": sent_count, "failed": failed, "month": key,
+              "not_sent_over_limit": max(0, len(planned) - mailer.MAX_PER_RUN)}
+    print(f"Monthly reports: {result}")
     return result
 
 

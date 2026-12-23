@@ -41,6 +41,8 @@ PUBLIC = {
     # Bills: private to the signed-in member.
     ("get", "/my-bills"), ("post", "/my-bills"), ("post", "/my-bills/{bill_id}/paid"), ("post", "/my-bills/{bill_id}/delete"),
     ("post", "/my-bills/reminders"),
+    # Monthly report (Plus): private to the signed-in member.
+    ("get", "/my-report"), ("post", "/my-report/email"),
 }
 
 
