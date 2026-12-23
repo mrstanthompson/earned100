@@ -38,6 +38,7 @@ PUBLIC = {
     ("get", "/my-goals"), ("post", "/my-goals"), ("post", "/my-goals/{goal_id}/add"), ("post", "/my-goals/{goal_id}/delete"),
     # Bills: private to the signed-in member.
     ("get", "/my-bills"), ("post", "/my-bills"), ("post", "/my-bills/{bill_id}/paid"), ("post", "/my-bills/{bill_id}/delete"),
+    ("post", "/my-bills/reminders"),
 }
 
 

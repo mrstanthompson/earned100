@@ -436,6 +436,7 @@ def privacy_page():
   <ul>
     <li>If you add a bill, we save its name, amount, due day, whether it's on autopay and the month you last marked it paid. We never ask for account numbers.</li>
     <li>Bills are private to you. You can delete a bill any time.</li>
+    <li>If you have Earned100 Plus and turn on bill reminders, we email you a few days before each unpaid bill is due, and save which due dates we've reminded you about so you never get the same reminder twice. You can turn reminders off any time on your bills page.</li>
   </ul>
   <h2>Weekly check-ins</h2>
   <ul>
@@ -1890,7 +1891,35 @@ def _bill_row(b, today):
 </div>"""
 
 
-def bills_page(bills, today, error=None, values=None):
+def _bill_reminder_box(box):
+    """Plus bill reminders: a setting for Plus members, a short note for
+    others when Plus is on, and nothing while Plus is hidden."""
+    if not box:
+        return ""
+    if not box.get("plus"):
+        return """<section class="card">
+  <h3>Bill reminder emails</h3>
+  <p>Earned100 Plus can email you a few days before each bill is due. Plus is coming soon, and every tool here stays free.</p>
+</section>"""
+    on = box.get("enabled")
+    days = box.get("days", 3)
+    opts = "".join(f'<option value="{d}"{" selected" if d == days else ""}>{d} day{"s" if d != 1 else ""} before</option>'
+                   for d in (1, 3, 5, 7))
+    state = (f"On. We'll email you {days} day{'s' if days != 1 else ''} before each unpaid bill is due."
+             if on else "Off. Turn them on to get an email before each unpaid bill is due.")
+    return f"""<section class="card">
+  <h3>Bill reminder emails <span class="note">Plus</span></h3>
+  <p>{escape(state)}</p>
+  <form action="/my-bills/reminders" method="post" style="display:flex;flex-wrap:wrap;gap:10px;align-items:center">
+    <input type="hidden" name="enabled" value="{"0" if on else "1"}">
+    <label>Remind me <select name="days">{opts}</select></label>
+    <button class="btn" type="submit">{"Turn reminders off" if on else "Turn reminders on"}</button>
+  </form>
+  <p class="note">Emails list each bill's name, amount and due date, and go only to you. Bills you mark paid are skipped.</p>
+</section>"""
+
+
+def bills_page(bills, today, error=None, values=None, reminders=None):
     v = values or {}
     err = f'<p class="error">{escape(error)}</p>' if error else ""
     rows = "".join(_bill_row(b, today) for b in _bills.sort_bills(bills, today)) or (
@@ -1927,6 +1956,7 @@ def bills_page(bills, today, error=None, values=None):
 </section>
 {totals}
 <section>{rows}</section>
+{_bill_reminder_box(reminders)}
 <section class="promise">
   <h2>Add a bill</h2>
   {form}

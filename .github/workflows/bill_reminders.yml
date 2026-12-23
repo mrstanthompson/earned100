@@ -1,0 +1,31 @@
+# Sends Earned100 Plus bill reminder emails every day at 16:00 UTC
+# (8 AM Pacific). It calls the site's owner-only send page, which needs
+# the ADMIN_API_KEY repository secret to match the ADMIN_API_KEY setting
+# on the Azure web app. While Plus is off (PLUS_MODE unset), the site
+# sends nothing.
+
+name: Bill reminder emails
+
+on:
+  schedule:
+    - cron: "0 16 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Send today's bill reminders
+        env:
+          ADMIN_API_KEY: ${{ secrets.ADMIN_API_KEY }}
+        run: |
+          if [ -z "$ADMIN_API_KEY" ]; then
+            echo "ADMIN_API_KEY secret is not set; nothing sent."
+            exit 0
+          fi
+          curl --fail-with-body -sS -X POST \
+            -H "X-Admin-Key: $ADMIN_API_KEY" \
+            "https://earned100.com/bills/reminders/send?confirm=yes"
