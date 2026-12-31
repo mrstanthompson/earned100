@@ -432,7 +432,8 @@ def privacy_page():
   </ul>
   <h2>Site counts</h2>
   <ul>
-    <li>We count how many assessments are finished, how many 30-day plans are made and how many shared score cards are opened each day. Each count is a single number for the day, with no answers and nothing about who did it.</li>
+    <li>We count how many people visit, how many pages are visited, how many of those visits came from another website, how many assessments are finished, how many 30-day plans are made and how many shared score cards are opened each day. Each count is a single number for the day, with no answers and nothing about who did it.</li>
+    <li>To count each visitor once a day, the site sets a small cookie that holds only today's date. It has no ID in it, so it can't be used to recognize you or follow you around the web.</li>
     <li>If you share a score card, its link holds only your score number. Your answers, email and name are never part of it.</li>
   </ul>
   <h2>Savings goals</h2>
@@ -790,6 +791,7 @@ def account_page(email, my_posts=None, owner=False, checkin=None, scores=None, g
 <section>
   <h1>Your account</h1>
   <p>You're signed in as <strong>{escape(email)}</strong>.</p>
+  {_owner_stats_link(owner)}
 </section>
 {_checkin_card(checkin)}
 <section class="grid">
@@ -806,7 +808,6 @@ def account_page(email, my_posts=None, owner=False, checkin=None, scores=None, g
   <h2>Your posts</h2>
   {_my_posts(my_posts or [])}
   {review}
-  {_owner_stats_link(owner)}
 </section>
 <section>
   <form action="/signout" method="post"><button class="btn secondary" type="submit">Sign out</button></form>
@@ -832,7 +833,8 @@ from app import stats as _stats
 
 
 def _owner_stats_link(owner):
-    return '<p><a class="btn secondary" href="/owner/stats">Site stats</a></p>' if owner else ""
+    return ('<p><a class="btn" href="/owner/stats">Site stats</a> '
+            '<span class="note">Only you see this button.</span></p>') if owner else ""
 
 
 def owner_stats_page(daily, week, month, ever, people):
@@ -858,7 +860,7 @@ def owner_stats_page(daily, week, month, ever, people):
 <section class="card">
   <h2>By day (Pacific time)</h2>
   <table style="border-collapse:collapse;width:100%"><tr><th style="text-align:left;padding:6px 10px">Day</th>{head}</tr>{rows}</table>
-  <p class="note">Counting started when this page was added, so earlier days show 0.</p>
+  <p class="note">Each count started when it was added to the site, so earlier days show 0. Visitors are counted once a day per browser. Page visits leave out search engine robots, and visits from other sites include searches and shared links.</p>
 </section>
 <section class="card">
   <h2>Members and saved data</h2>
