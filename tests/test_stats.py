@@ -19,15 +19,15 @@ COUNTS = {("2027-01-20", "assessment"): 3, ("2027-01-14", "assessment"): 2,
 class CountTests(unittest.TestCase):
     def test_daily_rows(self):
         rows = stats.daily_rows(COUNTS, TODAY, days=7)
-        self.assertEqual(rows[0], ("2027-01-20", {"page_view": 0, "from_outside": 0, "assessment": 3, "plan": 0, "card_view": 0}))
+        self.assertEqual(rows[0], ("2027-01-20", {"visitor": 0, "page_view": 0, "from_outside": 0, "assessment": 3, "plan": 0, "card_view": 0}))
         self.assertEqual(rows[1][1]["plan"], 1)
         self.assertEqual(len(rows), 7)
         self.assertEqual(rows[-1][0], "2027-01-14")
 
     def test_totals(self):
-        self.assertEqual(stats.totals(COUNTS, TODAY, 7), {"page_view": 0, "from_outside": 0, "assessment": 5, "plan": 1, "card_view": 0})
+        self.assertEqual(stats.totals(COUNTS, TODAY, 7), {"visitor": 0, "page_view": 0, "from_outside": 0, "assessment": 5, "plan": 1, "card_view": 0})
         self.assertEqual(stats.totals(COUNTS, TODAY, 30)["assessment"], 9)
-        self.assertEqual(stats.all_time(COUNTS), {"page_view": 0, "from_outside": 0, "assessment": 9, "plan": 1, "card_view": 0})
+        self.assertEqual(stats.all_time(COUNTS), {"visitor": 0, "page_view": 0, "from_outside": 0, "assessment": 9, "plan": 1, "card_view": 0})
 
     def test_pacific_day(self):
         # 3 AM UTC on Jan 21 is still Jan 20 in California.
@@ -48,6 +48,15 @@ class VisitTests(unittest.TestCase):
         self.assertFalse(stats.is_counted_visit("POST", "/results", 200, "text/html", self.UA))
         self.assertFalse(stats.is_counted_visit("GET", "/owner/stats", 200, "text/html", self.UA))
         self.assertFalse(stats.is_counted_visit("GET", "/sitemap.xml", 200, "application/xml", self.UA))
+
+    def test_new_visitor_once_a_day(self):
+        self.assertTrue(stats.is_new_visitor_today("", "2027-01-20"))
+        self.assertTrue(stats.is_new_visitor_today("2027-01-19", "2027-01-20"))
+        self.assertFalse(stats.is_new_visitor_today("2027-01-20", "2027-01-20"))
+
+    def test_visit_cookie_holds_only_the_date(self):
+        text = pathlib.Path(__file__).resolve().parents[1].joinpath("main.py").read_text()
+        self.assertIn("response.set_cookie(site_stats.VISIT_COOKIE, today,", text)
 
     def test_came_from_outside(self):
         self.assertTrue(stats.came_from_outside("https://www.google.com/"))

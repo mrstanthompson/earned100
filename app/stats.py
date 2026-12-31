@@ -4,6 +4,7 @@ who did what. Plain Python, so it can be tested without a database."""
 from datetime import date, datetime, timedelta, timezone
 
 COUNTED = {
+    "visitor": "Visitors",
     "page_view": "Page visits",
     "from_outside": "Visits from other sites",
     "assessment": "Assessments finished",
@@ -79,3 +80,12 @@ def came_from_outside(referer, own_host="earned100.com"):
     except ValueError:
         return False
     return bool(host) and host != own_host and not host.endswith("." + own_host)
+
+
+# A visitor is counted once a day with a small cookie that holds only
+# today's date, never an ID, so no one can be followed from day to day.
+VISIT_COOKIE = "e100_seen"
+
+
+def is_new_visitor_today(cookie_value, today_iso):
+    return cookie_value != today_iso

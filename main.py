@@ -1619,13 +1619,22 @@ async def count_page_visits(request: Request, call_next):
                                        response.headers.get("content-type", ""),
                                        request.headers.get("user-agent", "")):
             outside = site_stats.came_from_outside(request.headers.get("referer", ""))
-            await run_in_threadpool(_count_visit, outside)
+            today = site_stats.today_pacific().isoformat()
+            new_visitor = site_stats.is_new_visitor_today(
+                request.cookies.get(site_stats.VISIT_COOKIE, ""), today)
+            await run_in_threadpool(_count_visit, outside, new_visitor)
+            if new_visitor:
+                # Holds only today's date, so it can't identify anyone.
+                response.set_cookie(site_stats.VISIT_COOKIE, today, max_age=2 * 86400,
+                                    httponly=True, secure=True, samesite="lax", path="/")
     except Exception as exc:  # counting must never break a page
         print(f"Visit count skipped: {type(exc).__name__}")
     return response
 
 
-def _count_visit(outside):
+def _count_visit(outside, new_visitor=False):
+    if new_visitor:
+        count_event("visitor")
     count_event("page_view")
     if outside:
         count_event("from_outside")
