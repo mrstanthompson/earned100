@@ -48,6 +48,7 @@ from fastapi.responses import PlainTextResponse
 from fastapi import Request
 from app import mailer
 from fastapi import Depends, HTTPException
+from starlette.concurrency import run_in_threadpool
 
 # Pages that read or change saved data need the owner's key (see app/security.py).
 ADMIN_ONLY = [Depends(require_admin_dependency())]
@@ -1606,6 +1607,28 @@ def count_event(name):
         print(f"Daily count could not reach the database: {db_error_summary(exc)}")
     finally:
         db.close()
+
+
+@app.middleware("http")
+async def count_page_visits(request: Request, call_next):
+    """Count each person's page visit as one number for the day. Nothing
+    about the visitor (address, browser, where they came from) is stored."""
+    response = await call_next(request)
+    try:
+        if site_stats.is_counted_visit(request.method, request.url.path, response.status_code,
+                                       response.headers.get("content-type", ""),
+                                       request.headers.get("user-agent", "")):
+            outside = site_stats.came_from_outside(request.headers.get("referer", ""))
+            await run_in_threadpool(_count_visit, outside)
+    except Exception as exc:  # counting must never break a page
+        print(f"Visit count skipped: {type(exc).__name__}")
+    return response
+
+
+def _count_visit(outside):
+    count_event("page_view")
+    if outside:
+        count_event("from_outside")
 
 
 @app.get("/owner/stats", response_class=HTMLResponse)

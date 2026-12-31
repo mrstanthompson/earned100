@@ -19,19 +19,52 @@ COUNTS = {("2027-01-20", "assessment"): 3, ("2027-01-14", "assessment"): 2,
 class CountTests(unittest.TestCase):
     def test_daily_rows(self):
         rows = stats.daily_rows(COUNTS, TODAY, days=7)
-        self.assertEqual(rows[0], ("2027-01-20", {"assessment": 3, "plan": 0, "card_view": 0}))
+        self.assertEqual(rows[0], ("2027-01-20", {"page_view": 0, "from_outside": 0, "assessment": 3, "plan": 0, "card_view": 0}))
         self.assertEqual(rows[1][1]["plan"], 1)
         self.assertEqual(len(rows), 7)
         self.assertEqual(rows[-1][0], "2027-01-14")
 
     def test_totals(self):
-        self.assertEqual(stats.totals(COUNTS, TODAY, 7), {"assessment": 5, "plan": 1, "card_view": 0})
+        self.assertEqual(stats.totals(COUNTS, TODAY, 7), {"page_view": 0, "from_outside": 0, "assessment": 5, "plan": 1, "card_view": 0})
         self.assertEqual(stats.totals(COUNTS, TODAY, 30)["assessment"], 9)
-        self.assertEqual(stats.all_time(COUNTS), {"assessment": 9, "plan": 1, "card_view": 0})
+        self.assertEqual(stats.all_time(COUNTS), {"page_view": 0, "from_outside": 0, "assessment": 9, "plan": 1, "card_view": 0})
 
     def test_pacific_day(self):
         # 3 AM UTC on Jan 21 is still Jan 20 in California.
         self.assertEqual(stats.today_pacific(datetime(2027, 1, 21, 3, tzinfo=timezone.utc)), date(2027, 1, 20))
+
+
+class VisitTests(unittest.TestCase):
+    UA = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) Safari/605.1"
+
+    def test_counts_a_person_viewing_a_page(self):
+        self.assertTrue(stats.is_counted_visit("GET", "/learn", 200, "text/html; charset=utf-8", self.UA))
+
+    def test_skips_bots_files_errors_and_owner_pages(self):
+        self.assertFalse(stats.is_counted_visit("GET", "/learn", 200, "text/html", "Googlebot/2.1"))
+        self.assertFalse(stats.is_counted_visit("GET", "/learn", 200, "text/html", ""))
+        self.assertFalse(stats.is_counted_visit("GET", "/og/building.png", 200, "image/png", self.UA))
+        self.assertFalse(stats.is_counted_visit("GET", "/nope", 404, "text/html", self.UA))
+        self.assertFalse(stats.is_counted_visit("POST", "/results", 200, "text/html", self.UA))
+        self.assertFalse(stats.is_counted_visit("GET", "/owner/stats", 200, "text/html", self.UA))
+        self.assertFalse(stats.is_counted_visit("GET", "/sitemap.xml", 200, "application/xml", self.UA))
+
+    def test_came_from_outside(self):
+        self.assertTrue(stats.came_from_outside("https://www.google.com/"))
+        self.assertTrue(stats.came_from_outside("https://l.facebook.com/l.php?u=x"))
+        self.assertFalse(stats.came_from_outside("https://earned100.com/learn"))
+        self.assertFalse(stats.came_from_outside("https://www.earned100.com/"))
+        self.assertFalse(stats.came_from_outside(""))
+        self.assertFalse(stats.came_from_outside("not a url"))
+
+    def test_middleware_stores_only_counts(self):
+        text = pathlib.Path(__file__).resolve().parents[1].joinpath("main.py").read_text()
+        start = text.index("async def count_page_visits")
+        body = text[start:text.index("@app.get(\"/owner/stats\"", start)]
+        self.assertIn('count_event("page_view")', body)
+        self.assertNotIn("print(f\"Visit", body.replace("Visit count skipped", ""))
+        for leak in ("client.host", "x-forwarded-for", "referer\")" + ")"):
+            self.assertNotIn(leak, body.lower())
 
 
 class PageTests(unittest.TestCase):
